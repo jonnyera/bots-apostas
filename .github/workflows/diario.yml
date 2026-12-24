@@ -1,0 +1,29 @@
+name: Relatorio Diario Apostas
+
+on:
+  schedule:
+    - cron: '0 9 * * *'  # Corre todos os dias às 09:00 UTC (09:00/10:00 em Portugal)
+  workflow_dispatch:     # Permite-te clicar num botão para testar logo quando quiseres
+
+jobs:
+  analisar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar bibliotecas
+        run: pip install google-genai requests
+
+      - name: Correr os 4 Bots
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: python bots_apostas.py
