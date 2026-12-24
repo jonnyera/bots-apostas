@@ -160,10 +160,15 @@ Formato por jogo:
 """
     res_golos = chamar_bot(prompt_golos)
 
-    # 3. Bot de Valor / Odds
+    # 3. Bot de Valor / Odds — SEM FORÇAR MISTURA
     prompt_valor = f"""
 És o Bot de Valor / Odds.
-Com base nas análises dos teus colegas abaixo, sugere 1 ou 2 múltiplas equilibradas (entre 2 e 6 jogos) combinando mercados de 1X2/Dupla Hipótese e as melhores linhas de Mais/Menos golos apontadas:
+Analisa os palpites dos teus dois colegas (Forma e Golos) e seleciona APENAS as melhores oportunidades globais para sugerir 1 ou 2 múltiplas equilibradas (entre 2 e 6 jogos).
+
+REGRA DE OURO (NÃO FORCES MISTURA):
+- Não és obrigado a usar palpites dos dois bots.
+- Escolhe puramente pela QUALIDADE e CONFIANÇA estatística.
+- Se as melhores escolhas do dia forem todas do Bot de Forma, usa SÓ Forma e ignora o de Golos (e vice-versa).
 
 --- ANÁLISE DE FORMA ---
 {res_forma}
