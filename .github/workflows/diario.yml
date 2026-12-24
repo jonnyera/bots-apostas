@@ -2,8 +2,11 @@ name: Relatorio Diario Apostas
 
 on:
   schedule:
-    - cron: '0 9 * * *'  # Corre todos os dias às 09:00 UTC (09:00/10:00 em Portugal)
-  workflow_dispatch:     # Permite-te clicar num botão para testar logo quando quiseres
+    - cron: '0 9 * * *'   # Runs at 09:00 -> Corre todos os dias às 09:00 UTC (09:00/10:00 em Portugal)
+  workflow_dispatch:      # Permite-te clicar num botão para testar logo quando quiseres
+
+permissions:
+  contents: write
 
 jobs:
   analisar:
@@ -27,3 +30,13 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: python bots_apostas.py
+
+      - name: Guardar historico.json no repositório
+        run: |
+          if [ -f historico.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add historico.json
+            git diff --staged --quiet || git commit -m "Atualizar historico.json automaticamente"
+            git push
+          fi
