@@ -3,7 +3,7 @@ import json
 import datetime
 import urllib.request
 import urllib.error
-import google.generativeai as genai
+from google import genai
 
 # ==============================================================================
 # 1. CONFIGURAÇÃO E CHAVES (lidas dos Secrets do GitHub Actions)
@@ -16,8 +16,8 @@ MODO = os.environ.get("MODO", "analise").lower()  # "analise" (09:00) ou "audito
 
 HISTORICO_FILE = "historico.json"
 
-genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel("gemini-2.5-flash")
+client = genai.Client(api_key=GEMINI_API_KEY)
+MODELO_GEMINI = "gemini-2.5-flash"
 
 LIGAS_PRINCIPAIS = {
     "PL": "Premier League",
@@ -96,7 +96,10 @@ def obter_jogos_do_dia(data_str):
 
 def chamar_bot(prompt):
     try:
-        resp = model.generate_content(prompt)
+        resp = client.models.generate_content(
+            model=MODELO_GEMINI,
+            contents=prompt,
+        )
         return resp.text.strip()
     except Exception as e:
         return f"Erro ao executar bot: {e}"
