@@ -3,12 +3,10 @@ import requests
 from datetime import datetime, timezone
 from google import genai
 
-# 1. CHAVES (lidas automaticamente das variáveis de ambiente / GitHub Secrets)
-GEMINI_KEY = os.environ["GEMINI_API_KEY"]
-FOOTBALL_KEY = os.environ["FOOTBALL_DATA_KEY"]
-DISCORD_WEBHOOK = os.environ["DISCORD_WEBHOOK_URL"]
-ODDS_API_KEY = os.environ.get("ODDS_API_KEY", "")  # Opcional
-
+GEMINI_KEY = os.environ["GEMINI_API_KEY"].strip()
+FOOTBALL_KEY = os.environ["FOOTBALL_DATA_KEY"].strip()
+DISCORD_WEBHOOK = os.environ["DISCORD_WEBHOOK_URL"].strip()
+ODDS_API_KEY = os.environ.get("ODDS_API_KEY", "").strip()  # Opcional
 ai_client = genai.Client(api_key=GEMINI_KEY)
 MODELO = "gemini-2.5-flash"
 
