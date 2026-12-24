@@ -2,8 +2,9 @@ name: Relatorio Diario Apostas
 
 on:
   schedule:
-    - cron: '0 9 * * *'   # Runs at 09:00 -> Corre todos os dias às 09:00 UTC (09:00/10:00 em Portugal)
-  workflow_dispatch:      # Permite-te clicar num botão para testar logo quando quiseres
+    - cron: '0 9 * * *'     # Corre todos os dias às 09:00 UTC (Análise da manhã)
+    - cron: '30 23 * * *'   # Corre todos os dias às 23:30 UTC (Auditoria de resultados à noite)
+  workflow_dispatch:        # Permite-te clicar num botão para testar logo quando quiseres
 
 permissions:
   contents: write
@@ -23,13 +24,18 @@ jobs:
       - name: Instalar bibliotecas
         run: pip install google-genai requests
 
-      - name: Correr os 4 Bots
+      - name: Correr os 5 Bots (Manhã) ou Auditoria (Noite)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
-        run: python bots_apostas.py
+        run: |
+          if [ "${{ github.event.schedule }}" = "30 23 * * *" ]; then
+            python bots_apostas.py --verificar
+          else
+            python bots_apostas.py
+          fi
 
       - name: Guardar historico.json no repositório
         run: |
