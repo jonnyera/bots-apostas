@@ -1,280 +1,283 @@
 import os
-import sys
 import json
-import time
-import requests
-from datetime import datetime, timezone
-from google import genai
+import datetime
+import urllib.request
+import urllib.error
+import google.generativeai as genai
 
-GEMINI_KEY = os.environ["GEMINI_API_KEY"].strip()
-FOOTBALL_KEY = os.environ["FOOTBALL_DATA_KEY"].strip()
-DISCORD_WEBHOOK = os.environ["DISCORD_WEBHOOK_URL"].strip()
-ODDS_API_KEY = os.environ.get("ODDS_API_KEY", "").strip()  # Opcional
-ai_client = genai.Client(api_key=GEMINI_KEY)
-MODELO = "gemini-2.5-flash"
+# ==============================================================================
+# 1. CONFIGURAÇÃO E CHAVES (lidas dos Secrets do GitHub Actions)
+# ==============================================================================
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+FOOTBALL_API_KEY = os.environ.get("FOOTBALL_API_KEY", "")
+ODDS_API_KEY = os.environ.get("ODDS_API_KEY", "")
+DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
+MODO = os.environ.get("MODO", "analise").lower()  # "analise" (09:00) ou "auditoria" (23:30)
 
-HEADERS_FOOTBALL = {"X-Auth-Token": FOOTBALL_KEY}
+HISTORICO_FILE = "historico.json"
 
-LIGAS_ODDS = [
-    ("Primeira Liga", "soccer_portugal_primeira_liga"),
-    ("Premier League", "soccer_epl"),
-    ("La Liga", "soccer_spain_la_liga"),
-    ("Serie A", "soccer_italy_serie_a"),
-    ("Bundesliga", "soccer_germany_bundesliga"),
-    ("Ligue 1", "soccer_france_ligue_one"),
-]
+genai.configure(api_key=GEMINI_API_KEY)
+model = genai.GenerativeModel("gemini-2.5-flash")
 
-def obter_forma_equipa(team_id):
-    """Vai buscar os últimos 5 resultados reais de uma equipa (V/E/D e golos)."""
-    try:
-        url = f"https://api.football-data.org/v4/teams/{team_id}/matches?status=FINISHED&limit=5"
-        resp = requests.get(url, headers=HEADERS_FOOTBALL, timeout=10)
-        if resp.status_code != 200:
-            return "sem dados"
-        jogos = resp.json().get("matches", [])
-        if not jogos:
-            return "sem dados"
-        forma = []
-        golos_m, golos_s = 0, 0
-        for j in jogos:
-            casa_id = j["homeTeam"]["id"]
-            ft = j.get("score", {}).get("fullTime", {})
-            gh, ga = ft.get("home"), ft.get("away")
-            if gh is None or ga is None:
-                continue
-            if casa_id == team_id:
-                golos_m += gh
-                golos_s += ga
-                forma.append("V" if gh > ga else ("E" if gh == ga else "D"))
-            else:
-                golos_m += ga
-                golos_s += gh
-                forma.append("V" if ga > gh else ("E" if ga == gh else "D"))
-        if not forma:
-            return "sem dados"
-        return f"{'-'.join(forma)} (GM:{golos_m}/GS:{golos_s})"
-    except Exception:
-        return "sem dados"
+LIGAS_PRINCIPAIS = {
+    "PL": "Premier League",
+    "PD": "La Liga",
+    "SA": "Serie A",
+    "BL1": "Bundesliga",
+    "FL1": "Ligue 1",
+    "PPL": "Primeira Liga",
+    "CL": "Champions League",
+}
 
-def obter_jogos_do_dia():
-    """Vai buscar até 30 jogos de hoje nas 12 grandes ligas + forma real dos primeiros jogos."""
-    url = "https://api.football-data.org/v4/matches"
-    resp = requests.get(url, headers=HEADERS_FOOTBALL, timeout=15)
-    resp.raise_for_status()
-    dados = resp.json().get("matches", [])[:30]
-
-    resumo = []
-    # Para respeitar o limite gratuito da football-data.org (10 pedidos/min),
-    # buscamos a forma detalhada para até 4 equipas (2 jogos) por execução ou com pausa
-    for idx, m in enumerate(dados):
-        casa = m["homeTeam"]["name"]
-        fora = m["awayTeam"]["name"]
-        casa_id = m["homeTeam"]["id"]
-        fora_id = m["awayTeam"]["id"]
-        liga = m["competition"]["name"]
-        hora = m["utcDate"][11:16]
-        match_id = m["id"]
-
-        linha = f"- [ID:{match_id}] [{liga}] {hora} UTC: {casa} vs {fora}"
-        if idx < 4:  # Forma real detalhada nos 4 primeiros jogos (8 pedidos, dentro do limite gratuito)
-            f_casa = obter_forma_equipa(casa_id)
-            f_fora = obter_forma_equipa(fora_id)
-            linha += f" | Forma(últ.5): {casa} [{f_casa}] vs {fora} [{f_fora}]"
-            time.sleep(0.3)
-        resumo.append(linha)
-
-    return "\n".join(resumo) if resumo else "", dados
-
-def obter_odds_reais():
-    """Vai buscar odds 1X2 reais nas 6 principais ligas (incluindo Primeira Liga)."""
-    if not ODDS_API_KEY:
-        return "Sem chave de odds externa configurada (avaliar apenas probabilidades estimadas)."
-    linhas = []
-    for nome_liga, codigo_liga in LIGAS_ODDS:
-        url = f"https://api.the-odds-api.com/v4/sports/{codigo_liga}/odds/?apiKey={ODDS_API_KEY}&regions=eu&markets=h2h"
+# ==============================================================================
+# 2. FUNÇÕES AUXILIARES (API, HISTÓRICO E DISCORD)
+# ==============================================================================
+def carregar_historico():
+    if os.path.exists(HISTORICO_FILE):
         try:
-            resp = requests.get(url, timeout=12)
-            if resp.status_code != 200:
-                continue
-            jogos = resp.json()[:6]
-            for j in jogos:
-                casa, fora = j["home_team"], j["away_team"]
-                if j.get("bookmakers"):
-                    outcomes = j["bookmakers"][0]["markets"][0]["outcomes"]
-                    odds_txt = ", ".join([f"{o['name']}: {o['price']}" for o in outcomes])
-                    linhas.append(f"- [{nome_liga}] {casa} vs {fora} -> {odds_txt}")
-        except Exception:
-            continue
-    return "\n".join(linhas) if linhas else "Sem odds disponíveis para as ligas configuradas hoje."
-
-def chamar_bot(nome, instrucao, contexto):
-    resp = ai_client.models.generate_content(
-        model=MODELO,
-        contents=f"És o {nome} de uma equipa de análise desportiva.\n\n{instrucao}\n\nDados:\n{contexto}"
-    )
-    return resp.text.strip()
-
-def enviar_discord(mensagem):
-    partes = [mensagem[i:i+1900] for i in range(0, len(mensagem), 1900)]
-    for parte in partes:
-        requests.post(DISCORD_WEBHOOK, json={"content": parte}, timeout=15)
-
-def guardar_historico(hoje, jogos_txt, b1_forma, b1_golos, b2, b3, relatorio):
-    """Guarda o relatório diário e o trabalho dos 5 bots no ficheiro historico.json."""
-    ficheiro = "historico.json"
-    dados = {
-        "ultima_atualizacao": datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"),
-        "estatisticas": {
-            "total_analises": 0,
-            "acertos": 0,
-            "erros": 0,
-            "taxa_acerto": 0
-        },
-        "bots": {
-            "estatistico_forma": b1_forma,
-            "estatistico_golos": b1_golos,
-            "valor": b2,
-            "risco": b3,
-            "editor": relatorio
-        },
-        "historico": []
-    }
-
-    if os.path.exists(ficheiro):
-        try:
-            with open(ficheiro, "r", encoding="utf-8") as f:
-                antigo = json.load(f)
-                if isinstance(antigo, dict):
-                    dados["historico"] = antigo.get("historico", [])
-                    dados["estatisticas"] = antigo.get("estatisticas", dados["estatisticas"])
+            with open(HISTORICO_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
         except Exception:
             pass
-
-    registo = {
-        "data": hoje,
-        "jogos_analisados": jogos_txt.split("\n") if jogos_txt else [],
-        "relatorio": relatorio,
-        "resultados_finais": [],
-        "estado": "A aguardar resultados"
+    return {
+        "ultima_atualizacao": "",
+        "estatisticas": {"total_analises": 0, "acertos": 0, "erros": 0, "taxa_acerto": 0},
+        "bots": {},
+        "historico": [],
     }
 
-    dados["historico"] = [h for h in dados["historico"] if h.get("data") != hoje]
-    dados["historico"].insert(0, registo)
-    dados["historico"] = dados["historico"][:30]
-    dados["estatisticas"]["total_analises"] = len(dados["historico"])
 
-    with open(ficheiro, "w", encoding="utf-8") as f:
+def guardar_historico(dados):
+    with open(HISTORICO_FILE, "w", encoding="utf-8") as f:
         json.dump(dados, f, ensure_ascii=False, indent=2)
 
-def verificar_resultados_noite():
-    """Corre à noite para ir buscar os placares finais do dia e atualizar o historico.json."""
-    ficheiro = "historico.json"
-    if not os.path.exists(ficheiro):
-        print("Sem historico.json para verificar hoje.")
+
+def enviar_discord(mensagem):
+    if not DISCORD_WEBHOOK_URL:
+        print("Aviso: DISCORD_WEBHOOK_URL não configurado.")
         return
 
-    with open(ficheiro, "r", encoding="utf-8") as f:
-        dados = json.load(f)
+    # O Discord limita mensagens a 2000 caracteres; dividimos se necessário
+    partes = [mensagem[i : i + 1900] for i in range(0, len(mensagem), 1900)]
+    for parte in partes:
+        payload = json.dumps({"content": parte}).encode("utf-8")
+        req = urllib.request.Request(
+            DISCORD_WEBHOOK_URL,
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "BotsApostas/1.0"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                resp.read()
+        except Exception as e:
+            print(f"Erro ao enviar para o Discord: {e}")
 
-    hoje = datetime.now(timezone.utc).strftime("%d/%m/%Y")
-    url = "https://api.football-data.org/v4/matches?status=FINISHED"
-    resp = requests.get(url, headers=HEADERS_FOOTBALL, timeout=15)
-    if resp.status_code != 200:
-        print("Erro ao obter resultados finais.")
+
+def obter_jogos_do_dia(data_str):
+    if not FOOTBALL_API_KEY:
+        print("Aviso: FOOTBALL_API_KEY não configurada.")
+        return []
+
+    url = f"https://api.football-data.org/v4/matches?dateFrom={data_str}&dateTo={data_str}"
+    req = urllib.request.Request(url, headers={"X-Auth-Token": FOOTBALL_API_KEY})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            matches = data.get("matches", [])
+            filtrados = [
+                m for m in matches if m.get("competition", {}).get("code") in LIGAS_PRINCIPAIS
+            ]
+            return filtrados[:30]
+    except Exception as e:
+        print(f"Erro ao obter jogos: {e}")
+        return []
+
+
+def chamar_bot(prompt):
+    try:
+        resp = model.generate_content(prompt)
+        return resp.text.strip()
+    except Exception as e:
+        return f"Erro ao executar bot: {e}"
+
+
+# ==============================================================================
+# 3. ROTINA DA MANHÃ — OS 5 BOTS (09:00 UTC)
+# ==============================================================================
+def executar_analise_diaria():
+    hoje = datetime.date.today()
+    data_iso = hoje.strftime("%Y-%m-%d")
+    data_pt = hoje.strftime("%d/%m/%Y")
+
+    jogos = obter_jogos_do_dia(data_iso)
+    if not jogos:
+        msg = f"**Relatório ({data_pt}):** Sem jogos nas ligas principais hoje."
+        enviar_discord(msg)
+        hist = carregar_historico()
+        hist["ultima_atualizacao"] = f"{data_pt} — Sem jogos nas ligas principais"
+        guardar_historico(hist)
         return
 
-    terminados = resp.json().get("matches", [])
-    placares = []
-    for m in terminados[:20]:
-        casa = m["homeTeam"]["name"]
-        fora = m["awayTeam"]["name"]
-        ft = m.get("score", {}).get("fullTime", {})
-        gh, ga = ft.get("home"), ft.get("away")
-        if gh is not None and ga is not None:
-            placares.append(f"- {casa} {gh} - {ga} {fora}")
+    lista_jogos_txt = "\n".join(
+        [
+            f"- {LIGAS_PRINCIPAIS.get(j['competition']['code'], 'Liga')}: "
+            f"{j['homeTeam']['name']} vs {j['awayTeam']['name']} ({j['utcDate'][11:16]} UTC)"
+            for j in jogos
+        ]
+    )
 
-    if not placares:
+    # 1. Bot Estatístico (Forma)
+    prompt_forma = f"""
+És o Bot Estatístico (Forma), especialista no mercado 1X2 e Dupla Hipótese.
+Analisa os jogos abaixo considerando força relativa, fator casa/fora e consistência recente:
+
+{lista_jogos_txt}
+
+Para os jogos com maior confiança estatística, indica a tua leitura (1X2 ou Dupla Hipótese) em 1 linha curta por jogo.
+"""
+    res_forma = chamar_bot(prompt_forma)
+
+    # 2. Bot Estatístico (Golos) — TODAS AS LINHAS DE MAIS/MENOS
+    prompt_golos = f"""
+És o Bot Estatístico (Golos), especialista em mercados de golos.
+Analisa os jogos abaixo usando as expectativas de golos marcados e sofridos (GM/GS) e o perfil ofensivo/defensivo das equipas:
+
+{lista_jogos_txt}
+
+REGRAS OBRIGATÓRIAS:
+1. NÃO te limites à linha clássica de 2.5 golos.
+2. Avalia TODAS as linhas de Mais/Menos: 0.5, 1.5, 2.5 e 3.5 golos.
+3. Escolhe a linha que oferece a MELHOR relação risco/retorno (por exemplo: se um jogo parecer fechado e Mais de 1.5 ou Menos de 3.5 for mais seguro e compensar mais do que Menos de 2.5, aponta essa linha como principal).
+4. Indica também se há valor em Ambas Marcam (BTTS: Sim/Não).
+5. Justifica em 1 frase curta por que escolheste essa linha específica.
+
+Formato por jogo:
+- [Equipa Casa vs Equipa Fora]
+  • Linha recomendada: [ex.: Mais de 1.5 / Menos de 3.5 / Mais de 2.5 / Menos de 1.5]
+  • BTTS: [Sim / Não]
+  • Motivo: [1 frase direta]
+"""
+    res_golos = chamar_bot(prompt_golos)
+
+    # 3. Bot de Valor / Odds
+    prompt_valor = f"""
+És o Bot de Valor / Odds.
+Com base nas análises dos teus colegas abaixo, sugere 1 ou 2 múltiplas equilibradas (entre 2 e 6 jogos) combinando mercados de 1X2/Dupla Hipótese e as melhores linhas de Mais/Menos golos apontadas:
+
+--- ANÁLISE DE FORMA ---
+{res_forma}
+
+--- ANÁLISE DE GOLOS ---
+{res_golos}
+"""
+    res_valor = chamar_bot(prompt_valor)
+
+    # 4. Bot de Gestão de Risco
+    prompt_risco = f"""
+És o Bot de Gestão de Risco (o travão de segurança).
+Revê as sugestões abaixo, identifica possíveis jogos armadilha, alerta para riscos nas múltiplas mais longas e atribui um nível de confiança (Baixa / Média / Alta) a cada sugestão:
+
+{res_valor}
+"""
+    res_risco = chamar_bot(prompt_risco)
+
+    # 5. Bot Editor (Chefe)
+    prompt_editor = f"""
+És o Bot Editor (Chefe).
+Reúne o trabalho da equipa num relatório claro, direto e organizado para enviar no Discord (data: {data_pt}).
+Inclui:
+1. Melhores leituras de Forma (1X2 / Dupla Hipótese)
+2. Melhores linhas de Golos (Mais/Menos 0.5, 1.5, 2.5 ou 3.5)
+3. Sugestão de Múltipla(s) e Nível de Confiança / Alertas de Risco
+
+--- FORMA ---
+{res_forma}
+
+--- GOLOS ---
+{res_golos}
+
+--- VALOR ---
+{res_valor}
+
+--- RISCO ---
+{res_risco}
+"""
+    res_editor = chamar_bot(prompt_editor)
+
+    # Guardar no historico.json para o Escritório 3D
+    hist = carregar_historico()
+    hist["ultima_atualizacao"] = f"{data_pt} — Relatório enviado ({len(jogos)} jogos)"
+    hist["bots"] = {
+        "estatistico_forma": res_forma,
+        "estatistico_golos": res_golos,
+        "valor": res_valor,
+        "risco": res_risco,
+        "editor": res_editor,
+    }
+    hist.setdefault("historico", []).insert(
+        0,
+        {
+            "data": data_pt,
+            "relatorio": res_editor,
+            "auditoria": "A aguardar resultados finais (23:30 UTC)",
+            "estado": "A aguardar",
+        },
+    )
+    guardar_historico(hist)
+
+    enviar_discord(f"📊 **Relatório Diário ({data_pt})**\n\n{res_editor}")
+
+
+# ==============================================================================
+# 4. ROTINA DA NOITE — BOT AUDITOR (23:30 UTC)
+# ==============================================================================
+def executar_auditoria_noturna():
+    hoje = datetime.date.today()
+    data_iso = hoje.strftime("%Y-%m-%d")
+    data_pt = hoje.strftime("%d/%m/%Y")
+
+    jogos = obter_jogos_do_dia(data_iso)
+    if not jogos:
+        print("Sem jogos para auditar hoje.")
         return
 
-    resumo_noite = chamar_bot(
-        "Bot Auditor de Resultados",
-        "Compara o relatório da manhã com os resultados finais reais abaixo. "
-        "Indica claramente, em português de Portugal, quais os palpites que deram ACERTOU e quais deram FALHOU, "
-        "e devolve no final um pequeno resumo (ex.: 'Saldo do dia: 3 ACERTOS / 1 FALHA'). Sê curto e direto.",
-        f"RELATÓRIO DA MANHÃ:\n{dados.get('bots', {}).get('editor', '')}\n\nRESULTADOS FINAIS:\n" + "\n".join(placares)
+    resultados_txt = "\n".join(
+        [
+            f"- {j['homeTeam']['name']} {j['score']['fullTime']['home']} - "
+            f"{j['score']['fullTime']['away']} {j['awayTeam']['name']} ({j['status']})"
+            for j in jogos
+        ]
     )
 
-    for reg in dados.get("historico", []):
-        if reg.get("data") == hoje:
-            reg["resultados_finais"] = placares
-            reg["auditoria"] = resumo_noite
-            reg["estado"] = "Verificado"
-            break
+    hist = carregar_historico()
+    entrada_hoje = next((i for i in hist.get("historico", []) if i.get("data") == data_pt), None)
+    relatorio_manha = entrada_hoje.get("relatorio", "Sem relatório guardado.") if entrada_hoje else "Sem relatório guardado."
 
-    dados["ultima_atualizacao"] = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
-    with open(ficheiro, "w", encoding="utf-8") as f:
-        json.dump(dados, f, ensure_ascii=False, indent=2)
+    prompt_auditor = f"""
+És o Bot Auditor.
+Compara o relatório enviado esta manhã com os resultados finais reais abaixo e faz um resumo objetivo de ACERTOS (Greens) e FALHAS (Reds):
 
-    enviar_discord(f"🌙 **AUDITORIA DE RESULTADOS ({hoje})**\n\n{resumo_noite}")
+--- RELATÓRIO DA MANHÃ ---
+{relatorio_manha}
 
-def main():
-    if "--verificar" in sys.argv:
-        verificar_resultados_noite()
-        return
+--- RESULTADOS FINAIS ---
+{resultados_txt}
+"""
+    res_auditoria = chamar_bot(prompt_auditor)
 
-    hoje = datetime.now(timezone.utc).strftime("%d/%m/%Y")
-    jogos_txt, _ = obter_jogos_do_dia()
-    if not jogos_txt:
-        enviar_discord(f"**Relatório ({hoje}):** Sem jogos nas ligas principais hoje.")
-        return
+    if entrada_hoje:
+        entrada_hoje["auditoria"] = res_auditoria
+        entrada_hoje["estado"] = "Verificado"
 
-    odds = obter_odds_reais()
-    contexto_base = f"JOGOS DE HOJE ({hoje}):\n{jogos_txt}\n\nODDS REAIS DISPONÍVEIS (6 LIGAS):\n{odds}"
+    hist["ultima_atualizacao"] = f"{data_pt} — Auditoria concluída"
+    guardar_historico(hist)
 
-    # Bot 1A: Estatístico de Forma & Resultados
-    b1_forma = chamar_bot(
-        "Bot Estatístico (Forma & Resultados)",
-        "Escolhe os jogos mais interessantes do dia (mínimo 2, máximo 6, conforme os jogos disponíveis). "
-        "Usa os dados reais de forma (últimos 5 jogos) quando disponíveis e foca-te no desempenho casa vs. fora, classificação e confronto direto para 1X2 / Dupla Hipótese. Sê curto e direto.",
-        contexto_base
-    )
+    enviar_discord(f"🧾 **Auditoria da Noite ({data_pt})**\n\n{res_auditoria}")
 
-    # Bot 1B: Estatístico de Golos & Mercados
-    b1_golos = chamar_bot(
-        "Bot Estatístico (Golos & Mercados)",
-        "Sobre os jogos abaixo, analisa exclusivamente o potencial de golos: média de golos marcados/sofridos (usa os GM/GS reais quando disponíveis), "
-        "tendência para Mais/Menos de 2.5 golos e Ambas Marcam (BTTS). Sê curto e direto.",
-        f"{contexto_base}\n\n[Bot Estatístico - Forma]:\n{b1_forma}"
-    )
-
-    # Bot 2: Odds & Valor
-    b2 = chamar_bot(
-        "Bot de Odds & Valor",
-        "Cruza a análise de Forma/Resultados com a análise de Golos e as odds reais disponíveis (incluindo Primeira Liga e ligas top). "
-        "Aponta os mercados com melhor potencial de valor e sugere como combiná-los numa múltipla (de 2 até 6 jogos).",
-        f"{contexto_base}\n\n[Bot Estatístico - Forma]:\n{b1_forma}\n\n[Bot Estatístico - Golos]:\n{b1_golos}"
-    )
-
-    # Bot 3: Gestor de Risco
-    b3 = chamar_bot(
-        "Bot de Risco",
-        "Critica as sugestões, aponta armadilhas (jogos imprevisíveis, risco de empate, etc.) e dá um nível de confiança (Baixo/Médio/Alto) para cada. "
-        "Se sugerires uma múltipla, podes ir de 2 até ao máximo de 6 jogos, mas avisa claramente como o risco aumenta a cada jogo extra.",
-        f"[Estatístico - Forma]:\n{b1_forma}\n\n[Estatístico - Golos]:\n{b1_golos}\n\n[Bot de Valor]:\n{b2}"
-    )
-
-    # Bot 4: Editor (Relatório Final para o Discord)
-    relatorio = chamar_bot(
-        "Bot Chefe / Editor",
-        "Cria o relatório final diário em português de Portugal, bem formatado para Discord (usa **negrito** e listas curtas), "
-        "com: 1) Resumo do dia, 2) Até 6 análises recomendadas (com mercado, odd se existir e nível de confiança), "
-        "3) Sugestão de Múltipla (de 2 até 6 jogos no máximo, escolhidos consoante o risco), 4) Alerta de risco. "
-        "Mantém o texto abaixo de 1850 caracteres.",
-        f"Data: {hoje}\n\n[Forma]: {b1_forma}\n\n[Golos]: {b1_golos}\n\n[Valor]: {b2}\n\n[Risco]: {b3}"
-    )
-
-    guardar_historico(hoje, jogos_txt, b1_forma, b1_golos, b2, b3, relatorio)
-    enviar_discord(f"📊 **RELATÓRIO DIÁRIO DE ANÁLISE ({hoje})**\n\n{relatorio}")
 
 if __name__ == "__main__":
-    main()
+    if MODO == "auditoria":
+        executar_auditoria_noturna()
+    else:
+        executar_analise_diaria()
