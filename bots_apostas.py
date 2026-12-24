@@ -1,4 +1,5 @@
 import os
+import json
 import requests
 from datetime import datetime, timezone
 from google import genai
@@ -58,6 +59,52 @@ def enviar_discord(mensagem):
     for parte in partes:
         requests.post(DISCORD_WEBHOOK, json={"content": parte}, timeout=15)
 
+def guardar_historico(hoje, jogos, b1, b2, b3, relatorio):
+    """Guarda o relatório diário e o trabalho de cada bot no ficheiro historico.json."""
+    ficheiro = "historico.json"
+    dados = {
+        "ultima_atualizacao": datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"),
+        "estatisticas": {
+            "total_analises": 0,
+            "acertos": 0,
+            "erros": 0,
+            "taxa_acerto": 0
+        },
+        "bots": {
+            "estatistico": b1,
+            "valor": b2,
+            "risco": b3,
+            "editor": relatorio
+        },
+        "historico": []
+    }
+
+    if os.path.exists(ficheiro):
+        try:
+            with open(ficheiro, "r", encoding="utf-8") as f:
+                antigo = json.load(f)
+                if isinstance(antigo, dict):
+                    dados["historico"] = antigo.get("historico", [])
+                    dados["estatisticas"] = antigo.get("estatisticas", dados["estatisticas"])
+        except Exception:
+            pass
+
+    registo = {
+        "data": hoje,
+        "jogos_analisados": jogos.split("\n") if jogos else [],
+        "relatorio": relatorio,
+        "estado": "A aguardar resultados"
+    }
+
+    # Evita duplicar o mesmo dia se correres duas vezes
+    dados["historico"] = [h for h in dados["historico"] if h.get("data") != hoje]
+    dados["historico"].insert(0, registo)
+    dados["historico"] = dados["historico"][:30]  # Guarda os últimos 30 dias
+    dados["estatisticas"]["total_analises"] = len(dados["historico"])
+
+    with open(ficheiro, "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False, indent=2)
+
 def main():
     hoje = datetime.now(timezone.utc).strftime("%d/%m/%Y")
     jogos = obter_jogos_do_dia()
@@ -97,6 +144,9 @@ def main():
         "Mantém o texto abaixo de 1700 caracteres.",
         f"Data: {hoje}\n\n[Estatístico]: {b1}\n\n[Valor]: {b2}\n\n[Risco]: {b3}"
     )
+
+    # Guarda no historico.json para o Escritório 3D
+    guardar_historico(hoje, jogos, b1, b2, b3, relatorio)
 
     enviar_discord(f"📊 **RELATÓRIO DIÁRIO DE ANÁLISE ({hoje})**\n\n{relatorio}")
 
