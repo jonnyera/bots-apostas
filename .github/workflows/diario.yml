@@ -2,9 +2,9 @@ name: Relatorio Diario Apostas
 
 on:
   schedule:
-    - cron: '0 9 * * *'     # Corre todos os dias às 09:00 UTC (Análise da manhã)
-    - cron: '30 23 * * *'   # Corre todos os dias às 23:30 UTC (Auditoria de resultados à noite)
-  workflow_dispatch:        # Permite-te clicar num botão para testar logo quando quiseres
+    - cron: '0 9 * * *'   # Corre todos os dias às 09:00 UTC (Análise da manhã)
+    - cron: '30 23 * * *' # Corre todos os dias às 23:30 UTC (Auditoria de resultados à noite)
+  workflow_dispatch:      # Permite-te clicar num botão para testar logo quando quiseres
 
 permissions:
   contents: write
@@ -32,17 +32,14 @@ jobs:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: |
           if [ "${{ github.event.schedule }}" = "30 23 * * *" ]; then
-            python bots_apostas.py --verificar
+            MODO=auditoria python bots_apostas.py
           else
-            python bots_apostas.py
+            MODO=analise python bots_apostas.py
           fi
 
       - name: Guardar historico.json no repositório
         run: |
-          if [ -f historico.json ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add historico.json
-            git diff --staged --quiet || git commit -m "Atualizar historico.json automaticamente"
-            git push
-          fi
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add historico.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Atualizar historico.json" && git push)
