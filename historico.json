@@ -1,11 +1,24 @@
 {
-  "ultima_atualizacao": "26/12/2026 — Sem jogos nas ligas principais",
+  "ultima_atualizacao": "26/12/2026 — Relatório enviado (23 jogos)",
   "estatisticas": {
     "total_analises": 0,
     "acertos": 0,
     "erros": 0,
     "taxa_acerto": 0
   },
-  "bots": {},
-  "historico": []
+  "bots": {
+    "estatistico_forma": "Erro ao executar bot: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}}",
+    "estatistico_golos": "Erro ao executar bot: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}}",
+    "valor": "Erro ao executar bot: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}}",
+    "risco": "Erro ao executar bot: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}}",
+    "editor": "Erro ao executar bot: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}}"
+  },
+  "historico": [
+    {
+      "data": "26/12/2026",
+      "relatorio": "Erro ao executar bot: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}}",
+      "auditoria": "A aguardar resultados finais (23:30 UTC)",
+      "estado": "A aguardar"
+    }
+  ]
 }
