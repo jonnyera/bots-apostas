@@ -82,8 +82,8 @@ def obter_jogos_do_dia(data_str):
         print("Aviso: FOOTBALL_API_KEY não configurada.")
         return []
 
-    # Apenas jogos do próprio dia (sem misturar amanhã ou depois de amanhã)
-    url = f"https://api.football-data.org/v4/matches?dateFrom={data_str}&dateTo={data_str}"
+    # Usa ?date= para obter EXATAMENTE os jogos do próprio dia em UTC
+    url = f"https://api.football-data.org/v4/matches?date={data_str}"
     req = urllib.request.Request(url, headers={"X-Auth-Token": FOOTBALL_API_KEY})
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
