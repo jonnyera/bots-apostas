@@ -164,29 +164,31 @@ Seleciona os 8 jogos com maior confiança estatística e indica a tua leitura (1
     res_forma = chamar_bot(prompt_forma)
     time.sleep(3)
 
-    # 2. Bot Estatístico (Golos) — TODAS AS LINHAS DE MAIS/MENOS
+    # 2. Bot Estatístico (Golos) — OBRIGADO A VARIAR AS LINHAS (0.5, 1.5, 2.5, 3.5)
     prompt_golos = f"""
 És o Bot Estatístico (Golos), especialista em mercados de golos.
 Analisa os jogos abaixo usando expectativas de golos (GM/GS) e perfil ofensivo/defensivo:
 
 {lista_jogos_txt}
 
-REGRAS:
-1. Avalia TODAS as linhas de Mais/Menos: 0.5, 1.5, 2.5 e 3.5 golos.
-2. Escolhe os 8 jogos com melhor relação risco/retorno.
-3. Formato curto (1 linha por jogo):
-- [Casa vs Fora] — [Linha recomendada] | BTTS: [Sim/Não]
+REGRAS OBRIGATÓRIAS:
+1. PROIBIDO escolher "Mais de 2.5" para todos os jogos.
+2. Avalia TODAS as linhas: Mais/Menos 0.5, 1.5, 2.5 e 3.5 golos (usa linhas como Mais de 1.5, Menos de 3.5, Menos de 2.5 ou Mais de 3.5 quando fizerem mais sentido para o perfil do jogo).
+3. Escolhe os 8 jogos com melhor relação risco/retorno.
+4. Formato curto (1 linha por jogo):
+- [Casa vs Fora] — [Linha exata: Mais/Menos 0.5/1.5/2.5/3.5] | BTTS: [Sim/Não]
 """
     res_golos = chamar_bot(prompt_golos)
     time.sleep(3)
 
-    # 3. Bot de Valor / Odds — 1 ÚNICA MÚLTIPLA FINAL (MISTURA DOS 2 BOTS)
+    # 3. Bot de Valor / Odds — 1 ÚNICA MÚLTIPLA FINAL (SEM FORÇAR MISTURA)
     prompt_valor = f"""
 És o Bot de Valor / Odds.
-Com base nas análises dos dois bots (Forma e Golos), constrói APENAS 1 ÚNICA MÚLTIPLA FINAL — a melhor possível (entre 3 e 6 jogos), misturando as melhores escolhas de Forma (1X2 / Dupla Hipótese) e de Golos (Mais/Menos 0.5, 1.5, 2.5 ou 3.5).
+Com base nas análises dos dois bots (Forma e Golos), constrói APENAS 1 ÚNICA MÚLTIPLA FINAL (entre 3 e 6 jogos) escolhendo puramente pela QUALIDADE e CONFIANÇA estatística.
 
-Não cries duas múltiplas. Escolhe só as melhores apostas globais para esta múltipla única.
-Indica para cada jogo: nome do jogo, mercado exato e qual bot recomendou (Forma ou Golos).
+REGRAS:
+- NÃO és obrigado a misturar os dois bots: se as melhores escolhas forem só de Forma, usa só Forma; se forem só de Golos, usa só Golos; se o melhor for misturar, mistura.
+- Indica para cada jogo: nome do jogo, mercado exato e [Forma] ou [Golos].
 
 --- FORMA ---
 {res_forma}
@@ -197,12 +199,16 @@ Indica para cada jogo: nome do jogo, mercado exato e qual bot recomendou (Forma 
     res_valor = chamar_bot(prompt_valor)
     time.sleep(3)
 
-    # 4. Bot de Gestão de Risco
+    # 4. Bot de Gestão de Risco — PODE AJUSTAR A LINHA OU REMOVER O JOGO
     prompt_risco = f"""
-És o Bot de Gestão de Risco (o travão de segurança).
-Revê a múltipla final abaixo em no máximo 5 linhas no total:
-- Indica o Nível de Confiança (Baixa / Média / Alta).
-- Aponta o maior jogo-armadilha dessa múltipla (1 frase curta).
+És o Bot de Gestão de Risco (com poder de ajuste).
+Revê a múltipla abaixo:
+1. Se encontrares algum jogo-armadilha, **NÃO o deixes igual**:
+   - Ajusta o mercado para uma opção mais segura (ex.: mudar "Mais de 2.5" para "Mais de 1.5" ou "Menos de 3.5"/"Menos de 1.5", ou mudar Vitória seca para Dupla Hipótese 1X/X2), OU remove o jogo da múltipla se continuar arriscado.
+2. Devolve a **Múltipla Final Ajustada**.
+3. No fim, escreve em 2 linhas:
+   - Nível de Confiança: [Baixa / Média / Alta]
+   - Ajuste feito: [explica em 1 frase curta que jogo foi ajustado/removido e porquê, ou "Nenhum ajuste necessário"]
 
 {res_valor}
 """
@@ -216,16 +222,13 @@ Monta o relatório final curto e completo para enviar no Discord (data: {data_pt
 NÃO cortes nenhuma secção e mantém o texto total com MENOS de 1700 caracteres para caber inteiro numa única mensagem do Discord.
 
 Estrutura OBRIGATÓRIA:
-### 1. 🏆 A Melhor Múltipla do Dia (Forma + Golos)
-(lista apenas os jogos e a aposta exata da múltipla única, indicando [Forma] ou [Golos] em cada linha)
+### 1. 🏆 A Melhor Múltipla do Dia (Final Ajustada)
+(lista apenas os jogos e a aposta final já ajustada pelo Bot de Risco, indicando [Forma] ou [Golos] em cada linha)
 
 ### 2. 🛡️ Avaliação do Bot de Risco
-(nível de confiança + alerta do maior jogo-armadilha)
+(nível de confiança + que jogo foi ajustado ou removido e porquê)
 
---- MÚLTIPLA ---
-{res_valor}
-
---- RISCO ---
+--- MÚLTIPLA E AJUSTES DO RISCO ---
 {res_risco}
 """
     res_editor = chamar_bot(prompt_editor)
