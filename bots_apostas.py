@@ -82,8 +82,8 @@ def obter_jogos_do_dia(data_str):
         print("Aviso: FOOTBALL_API_KEY não configurada.")
         return []
 
-    data_fim = (datetime.date.fromisoformat(data_str) + datetime.timedelta(days=2)).strftime("%Y-%m-%d")
-    url = f"https://api.football-data.org/v4/matches?dateFrom={data_str}&dateTo={data_fim}"
+    # Apenas jogos do próprio dia (sem misturar amanhã ou depois de amanhã)
+    url = f"https://api.football-data.org/v4/matches?dateFrom={data_str}&dateTo={data_str}"
     req = urllib.request.Request(url, headers={"X-Auth-Token": FOOTBALL_API_KEY})
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
@@ -92,7 +92,7 @@ def obter_jogos_do_dia(data_str):
             codigos_disponiveis = sorted(
                 set(m.get("competition", {}).get("code", "?") for m in matches)
             )
-            print(f"API ({data_str} a {data_fim}): {len(matches)} jogos totais. Ligas: {codigos_disponiveis}")
+            print(f"API ({data_str}): {len(matches)} jogos totais. Ligas: {codigos_disponiveis}")
 
             filtrados = [
                 m for m in matches if m.get("competition", {}).get("code") in LIGAS_PRINCIPAIS
@@ -147,7 +147,7 @@ def executar_analise_diaria():
     lista_jogos_txt = "\n".join(
         [
             f"- {LIGAS_PRINCIPAIS.get(j.get('competition', {}).get('code'), j.get('competition', {}).get('name', 'Liga'))}: "
-            f"{j['homeTeam']['name']} vs {j['awayTeam']['name']} ({j['utcDate'][0:10]} {j['utcDate'][11:16]} UTC)"
+            f"{j['homeTeam']['name']} vs {j['awayTeam']['name']} ({j['utcDate'][11:16]} UTC)"
             for j in jogos
         ]
     )
