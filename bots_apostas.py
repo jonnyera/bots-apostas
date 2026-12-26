@@ -60,7 +60,6 @@ def enviar_discord(mensagem):
         print("Aviso: DISCORD_WEBHOOK_URL não configurado.")
         return
 
-    # O Discord limita mensagens a 2000 caracteres
     partes = [mensagem[i : i + 1850] for i in range(0, len(mensagem), 1850)]
     for idx, parte in enumerate(partes):
         payload = json.dumps({"content": parte}).encode("utf-8")
@@ -110,15 +109,22 @@ def obter_jogos_do_dia(data_str):
         return []
 
 
-def chamar_bot(prompt):
-    try:
-        resp = client.models.generate_content(
-            model=MODELO_GEMINI,
-            contents=prompt,
-        )
-        return resp.text.strip()
-    except Exception as e:
-        return f"Erro ao executar bot: {e}"
+def chamar_bot(prompt, tentativas=3):
+    for tentativa in range(1, tentativas + 1):
+        try:
+            resp = client.models.generate_content(
+                model=MODELO_GEMINI,
+                contents=prompt,
+            )
+            return resp.text.strip()
+        except Exception as e:
+            print(f"Erro no bot (tentativa {tentativa}/{tentativas}): {e}")
+            if tentativa < tentativas:
+                espera = 5 * tentativa
+                print(f"A aguardar {espera}s antes de tentar novamente...")
+                time.sleep(espera)
+            else:
+                return f"Erro ao executar bot após {tentativas} tentativas: {e}"
 
 
 # ==============================================================================
@@ -156,7 +162,7 @@ Analisa os jogos abaixo considerando força relativa, fator casa/fora e consist�
 Seleciona os 8 jogos com maior confiança estatística e indica a tua leitura (1X2 ou Dupla Hipótese) em 1 linha curta por jogo.
 """
     res_forma = chamar_bot(prompt_forma)
-    time.sleep(2)
+    time.sleep(3)
 
     # 2. Bot Estatístico (Golos) — TODAS AS LINHAS DE MAIS/MENOS
     prompt_golos = f"""
@@ -172,7 +178,7 @@ REGRAS:
 - [Casa vs Fora] — [Linha recomendada] | BTTS: [Sim/Não]
 """
     res_golos = chamar_bot(prompt_golos)
-    time.sleep(2)
+    time.sleep(3)
 
     # 3. Bot de Valor / Odds — 1 ÚNICA MÚLTIPLA FINAL (MISTURA DOS 2 BOTS)
     prompt_valor = f"""
@@ -189,7 +195,7 @@ Indica para cada jogo: nome do jogo, mercado exato e qual bot recomendou (Forma 
 {res_golos}
 """
     res_valor = chamar_bot(prompt_valor)
-    time.sleep(2)
+    time.sleep(3)
 
     # 4. Bot de Gestão de Risco
     prompt_risco = f"""
@@ -201,7 +207,7 @@ Revê a múltipla final abaixo em no máximo 5 linhas no total:
 {res_valor}
 """
     res_risco = chamar_bot(prompt_risco)
-    time.sleep(2)
+    time.sleep(3)
 
     # 5. Bot Editor (Chefe)
     prompt_editor = f"""
