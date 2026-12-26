@@ -8,11 +8,11 @@ from google import genai
 # ==============================================================================
 # 1. CONFIGURAÇÃO E CHAVES (lidas dos Secrets do GitHub Actions)
 # ==============================================================================
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-FOOTBALL_API_KEY = os.environ.get("FOOTBALL_API_KEY", "")
-ODDS_API_KEY = os.environ.get("ODDS_API_KEY", "")
-DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
-MODO = os.environ.get("MODO", "analise").lower()  # "analise" (09:00) ou "auditoria" (23:30)
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+FOOTBALL_API_KEY = os.environ.get("FOOTBALL_API_KEY", "").strip()
+ODDS_API_KEY = os.environ.get("ODDS_API_KEY", "").strip()
+DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+MODO = os.environ.get("MODO", "analise").strip().lower()  # "analise" (09:00) ou "auditoria" (23:30)
 
 HISTORICO_FILE = "historico.json"
 
@@ -21,11 +21,13 @@ MODELO_GEMINI = "gemini-2.5-flash"
 
 LIGAS_PRINCIPAIS = {
     "PL": "Premier League",
+    "ELC": "Championship",
     "PD": "La Liga",
     "SA": "Serie A",
     "BL1": "Bundesliga",
     "FL1": "Ligue 1",
     "PPL": "Primeira Liga",
+    "DED": "Eredivisie",
     "CL": "Champions League",
 }
 
@@ -85,9 +87,21 @@ def obter_jogos_do_dia(data_str):
         with urllib.request.urlopen(req, timeout=20) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             matches = data.get("matches", [])
+            codigos_disponiveis = sorted(
+                set(m.get("competition", {}).get("code", "?") for m in matches)
+            )
+            print(f"API ({data_str}): {len(matches)} jogos totais. Ligas: {codigos_disponiveis}")
+
             filtrados = [
                 m for m in matches if m.get("competition", {}).get("code") in LIGAS_PRINCIPAIS
             ]
+            print(f"Jogos após filtro LIGAS_PRINCIPAIS: {len(filtrados)}")
+
+            # Fallback: se nenhuma liga principal tiver jogos hoje, usa os primeiros jogos disponíveis
+            if not filtrados and matches:
+                print("Sem jogos nas ligas principais; a usar fallback com jogos disponíveis na API.")
+                return matches[:15]
+
             return filtrados[:30]
     except Exception as e:
         print(f"Erro ao obter jogos: {e}")
@@ -115,7 +129,7 @@ def executar_analise_diaria():
 
     jogos = obter_jogos_do_dia(data_iso)
     if not jogos:
-        msg = f"**Relatório ({data_pt}):** Sem jogos nas ligas principais hoje."
+        msg = f"**Relatório ({data_pt}):** Sem jogos disponíveis na API hoje."
         enviar_discord(msg)
         hist = carregar_historico()
         hist["ultima_atualizacao"] = f"{data_pt} — Sem jogos nas ligas principais"
@@ -124,7 +138,7 @@ def executar_analise_diaria():
 
     lista_jogos_txt = "\n".join(
         [
-            f"- {LIGAS_PRINCIPAIS.get(j['competition']['code'], 'Liga')}: "
+            f"- {LIGAS_PRINCIPAIS.get(j.get('competition', {}).get('code'), j.get('competition', {}).get('name', 'Liga'))}: "
             f"{j['homeTeam']['name']} vs {j['awayTeam']['name']} ({j['utcDate'][11:16]} UTC)"
             for j in jogos
         ]
@@ -157,9 +171,9 @@ REGRAS OBRIGATÓRIAS:
 
 Formato por jogo:
 - [Equipa Casa vs Equipa Fora]
-  • Linha recomendada: [ex.: Mais de 1.5 / Menos de 3.5 / Mais de 2.5 / Menos de 1.5]
-  • BTTS: [Sim / Não]
-  • Motivo: [1 frase direta]
+  - Linha recomendada: [ex.: Mais de 1.5 / Menos de 3.5 / Mais de 2.5 / Menos de 1.5]
+  - BTTS: [Sim / Não]
+  - Motivo: [1 frase direta]
 """
     res_golos = chamar_bot(prompt_golos)
 
