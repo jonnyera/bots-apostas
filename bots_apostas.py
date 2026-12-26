@@ -17,7 +17,7 @@ MODO = os.environ.get("MODO", "analise").strip().lower()  # "analise" (09:00) ou
 HISTORICO_FILE = "historico.json"
 
 client = genai.Client(api_key=GEMINI_API_KEY)
-MODELO_GEMINI = "gemini-2.5-flash"
+MODELO_GEMINI = "gemini-3.5-flash-lite"
 
 LIGAS_PRINCIPAIS = {
     "PL": "Premier League",
