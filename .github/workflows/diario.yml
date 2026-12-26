@@ -32,6 +32,8 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: |
+          export FOOTBALL_DATA_KEY="$(printf '%s' "$FOOTBALL_DATA_KEY" | tr -d '[:space:]')"
+          export FOOTBALL_API_KEY="$FOOTBALL_DATA_KEY"
           if [ "${{ github.event.schedule }}" = "30 23 * * *" ]; then
             MODO=auditoria python bots_apostas.py
           else
