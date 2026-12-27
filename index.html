@@ -268,12 +268,12 @@
     </div>
   </div>
 
-  <!-- Modal / Secção de Histórico Diário + Aprendizagens -->
+  <!-- Modal / Secção de Histórico Diário (Separadores dos últimos 7 dias) + Aprendizagens -->
   <div id="modal-historico" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-sm">
     <div class="glass-panel rounded-3xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden border border-slate-700/70">
       <div class="px-6 py-4 border-b border-slate-700/60 flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-bold text-white">Histórico Diário de Análises</h2>
+          <h2 class="text-lg font-bold text-white">Histórico Diário (Últimos 7 dias)</h2>
           <p id="fonte-dados" class="text-xs text-slate-400 mt-0.5">A utilizar dados de demonstração (fallback)</p>
         </div>
         <button id="fechar-historico" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 cursor-pointer transition">
@@ -283,18 +283,13 @@
         </button>
       </div>
 
-      <div class="p-4 sm:p-6 overflow-y-auto overflow-x-auto space-y-6">
-        <table class="w-full text-left border-collapse min-w-[600px]">
-          <thead>
-            <tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-700/70">
-              <th class="pb-3 pr-4 font-semibold">Data</th>
-              <th class="pb-3 pr-4 font-semibold">Resumo / Jogos</th>
-              <th class="pb-3 pr-4 font-semibold">Auditoria / Resultados</th>
-              <th class="pb-3 font-semibold text-right">Estado</th>
-            </tr>
-          </thead>
-          <tbody id="tabela-historico" class="divide-y divide-slate-800/80 text-sm"></tbody>
-        </table>
+      <div class="p-4 sm:p-6 overflow-y-auto space-y-5">
+        <p class="text-xs text-slate-400">
+          Clica num dia para abrir ou fechar o resumo. Dias com mais de 7 dias ficam ocultos desta vista, mas continuam guardados no sistema a alimentar os Greens, Reds e a taxa de acerto.
+        </p>
+
+        <!-- Separadores (acordeões fechados) -->
+        <div id="lista-separadores-historico" class="space-y-2.5"></div>
 
         <!-- Aprendizagens Contextuais dos Bots -->
         <div class="rounded-2xl bg-slate-900/60 border border-slate-800 p-4">
@@ -375,6 +370,31 @@
 
     let dadosAtuais = DADOS_FALLBACK;
 
+    function parseDataPT(dataStr) {
+      if (!dataStr || typeof dataStr !== "string") return null;
+      const partes = dataStr.trim().split("/");
+      if (partes.length !== 3) return null;
+      const dia = parseInt(partes[0], 10);
+      const mes = parseInt(partes[1], 10) - 1;
+      const ano = parseInt(partes[2], 10);
+      const d = new Date(ano, mes, dia);
+      d.setHours(0, 0, 0, 0);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function obterEtiquetaDia(dataStr) {
+      const d = parseDataPT(dataStr);
+      if (!d) return dataStr || "Data";
+
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+      const diffDias = Math.round((hoje - d) / (1000 * 60 * 60 * 24));
+
+      if (diffDias === 0) return `Hoje (${dataStr})`;
+      if (diffDias === 1) return `Ontem (${dataStr})`;
+      return dataStr;
+    }
+
     async function carregarHistorico() {
       const fonteEl = document.getElementById("fonte-dados");
       try {
@@ -401,7 +421,7 @@
           bots: botsMesclados,
           historico: Array.isArray(json.historico) ? json.historico : []
         };
-        fonteEl.textContent = "A ler em tempo real de historico.json";
+        fonteEl.textContent = "A ler em tempo real de historico.json (todos os registos guardados para estatísticas)";
       } catch (err) {
         dadosAtuais = DADOS_FALLBACK;
         fonteEl.textContent = "A utilizar dados de exemplo (historico.json ainda não disponível)";
@@ -430,35 +450,64 @@
       document.getElementById("total-reds").textContent = reds;
       document.getElementById("taxa-acerto").textContent = `${taxa}%`;
 
-      const tbody = document.getElementById("tabela-historico");
-      tbody.innerHTML = "";
-      hist.forEach(item => {
-        const tr = document.createElement("tr");
-        tr.className = "hover:bg-slate-800/40 transition-colors";
+      // Filtrar apenas os últimos 7 dias para mostrar nos separadores (sem apagar nada do sistema)
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
 
-        const estadoTexto = item.resultado_multipla || item.estado || item.resultado || "A aguardar";
-        let badgeClass = "bg-slate-700/60 text-slate-300 border-slate-600";
-        if (estadoTexto === "GREEN" || estadoTexto === "ACERTOU" || estadoTexto === "Verificado") {
-          badgeClass = "bg-emerald-500/15 text-emerald-400 border-emerald-500/40";
-        } else if (estadoTexto === "RED" || estadoTexto === "FALHOU") {
-          badgeClass = "bg-rose-500/15 text-rose-400 border-rose-500/40";
-        }
-
-        const resumo = item.relatorio ? item.relatorio.slice(0, 110) + "..." : (item.jogo || "-");
-        const audit = item.auditoria ? item.auditoria.slice(0, 110) + "..." : (item.placar || "A aguardar jogos");
-
-        tr.innerHTML = `
-          <td class="py-3.5 pr-4 text-slate-400 whitespace-nowrap">${item.data}</td>
-          <td class="py-3.5 pr-4 text-slate-200 max-w-xs">${resumo}</td>
-          <td class="py-3.5 pr-4 text-slate-300 max-w-xs">${audit}</td>
-          <td class="py-3.5 text-right whitespace-nowrap">
-            <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${badgeClass}">
-              ${estadoTexto}
-            </span>
-          </td>
-        `;
-        tbody.appendChild(tr);
+      const histVisivel = hist.filter(item => {
+        const d = parseDataPT(item.data);
+        if (!d) return true;
+        const diffDias = Math.round((hoje - d) / (1000 * 60 * 60 * 24));
+        return diffDias <= 6; // Hoje + últimos 6 dias = janela de 7 dias
       });
+
+      const containerSep = document.getElementById("lista-separadores-historico");
+      containerSep.innerHTML = "";
+
+      if (histVisivel.length === 0) {
+        containerSep.innerHTML = `<div class="rounded-2xl bg-slate-900/50 border border-slate-800 p-4 text-xs text-slate-400 text-center">Nenhum relatório registado nos últimos 7 dias.</div>`;
+      } else {
+        histVisivel.forEach((item) => {
+          const estadoTexto = item.resultado_multipla || item.estado || item.resultado || "A aguardar";
+          let badgeClass = "bg-slate-700/60 text-slate-300 border-slate-600";
+          if (estadoTexto === "GREEN" || estadoTexto === "ACERTOU" || estadoTexto === "Verificado") {
+            badgeClass = "bg-emerald-500/15 text-emerald-400 border-emerald-500/40";
+          } else if (estadoTexto === "RED" || estadoTexto === "FALHOU") {
+            badgeClass = "bg-rose-500/15 text-rose-400 border-rose-500/40";
+          }
+
+          const etiqueta = obterEtiquetaDia(item.data);
+          const resumo = item.relatorio || item.jogo || "Sem relatório disponível.";
+          const audit = item.auditoria || item.placar || "A aguardar jogos e auditoria (08:30 UTC do dia seguinte).";
+
+          const details = document.createElement("details");
+          details.className = "group rounded-2xl bg-slate-900/70 border border-slate-800 overflow-hidden transition";
+          details.innerHTML = `
+            <summary class="flex items-center justify-between px-4 py-3.5 cursor-pointer list-none hover:bg-slate-800/60 transition">
+              <div class="flex items-center gap-3">
+                <svg class="w-4 h-4 text-slate-400 transition-transform duration-200 group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+                <span class="text-sm font-semibold text-white">${etiqueta}</span>
+              </div>
+              <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${badgeClass}">
+                ${estadoTexto}
+              </span>
+            </summary>
+            <div class="px-4 pb-4 pt-2 border-t border-slate-800/80 space-y-3 text-xs leading-relaxed">
+              <div>
+                <span class="block text-[10px] uppercase tracking-wider text-sky-400 font-semibold mb-1">Resumo / Jogos</span>
+                <div class="text-slate-200 whitespace-pre-line">${resumo}</div>
+              </div>
+              <div>
+                <span class="block text-[10px] uppercase tracking-wider text-amber-400 font-semibold mb-1">Auditoria / Resultados</span>
+                <div class="text-slate-300 whitespace-pre-line">${audit}</div>
+              </div>
+            </div>
+          `;
+          containerSep.appendChild(details);
+        });
+      }
 
       const listaLicoes = document.getElementById("lista-licoes");
       listaLicoes.innerHTML = "";
