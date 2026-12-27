@@ -2,47 +2,53 @@ name: Relatorio Diario Apostas
 
 on:
   schedule:
-    - cron: '0 9 * * *'   # Corre todos os dias às 09:00 UTC (Análise da manhã)
-    - cron: '30 23 * * *' # Corre todos os dias às 23:30 UTC (Auditoria de resultados à noite)
-  workflow_dispatch:      # Permite-te clicar num botão para testar logo quando quiseres
+    - cron: '30 8 * * *'   # Auditoria do dia de ONTEM (08:30 UTC)
+    - cron: '0 9 * * *'    # Novo relatório do dia (09:00 UTC)
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'Modo de execução (analise ou auditoria)'
+        required: true
+        default: 'analise'
+        type: choice
+        options:
+          - analise
+          - auditoria
 
 permissions:
   contents: write
 
 jobs:
-  analisar:
+  executar:
     runs-on: ubuntu-latest
     steps:
-      - name: Baixar código
+      - name: Clonar repositório
         uses: actions/checkout@v4
 
       - name: Configurar Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.11'
 
-      - name: Instalar bibliotecas
-        run: pip install google-genai requests
+      - name: Instalar dependências
+        run: pip install google-genai
 
-      - name: Correr os 5 Bots (Manhã) ou Auditoria (Noite)
+      - name: Executar Bots
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
-          FOOTBALL_API_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+          FOOTBALL_API_KEY: ${{ secrets.FOOTBALL_API_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
-        run: |
-          export FOOTBALL_DATA_KEY="$(printf '%s' "$FOOTBALL_DATA_KEY" | tr -d '[:space:]')"
-          export FOOTBALL_API_KEY="$FOOTBALL_DATA_KEY"
-          if [ "${{ github.event.schedule }}" = "30 23 * * *" ]; then
-            MODO=auditoria python bots_apostas.py
-          else
-            MODO=analise python bots_apostas.py
-          fi
+          MODO: >-
+            ${{
+              github.event_name == 'workflow_dispatch' && inputs.modo ||
+              (github.event.schedule == '30 8 * * *' && 'auditoria' || 'analise')
+            }}
+        run: python bots_apostas.py
 
-      - name: Guardar historico.json no repositório
+      - name: Guardar histórico atualizado
         run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
           git add historico.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Atualizar historico.json" && git push)
+          git diff --staged --quiet || git commit -m "Atualizar historico.json"
+          git push
