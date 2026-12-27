@@ -36,7 +36,7 @@ jobs:
       - name: Executar Bots
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          FOOTBALL_API_KEY: ${{ secrets.FOOTBALL_API_KEY }}
+          FOOTBALL_API_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           MODO: >-
             ${{
