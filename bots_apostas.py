@@ -1,9 +1,9 @@
 import os
+import re
 import json
 import time
 import datetime
 import urllib.request
-import urllib.error
 from google import genai
 
 # ==============================================================================
@@ -11,9 +11,8 @@ from google import genai
 # ==============================================================================
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 FOOTBALL_API_KEY = os.environ.get("FOOTBALL_API_KEY", "").strip()
-ODDS_API_KEY = os.environ.get("ODDS_API_KEY", "").strip()
 DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
-MODO = os.environ.get("MODO", "analise").strip().lower()  # "analise" (09:00) ou "auditoria" (23:30)
+MODO = os.environ.get("MODO", "analise").strip().lower()  # "analise" (09:00) ou "auditoria" (08:30)
 
 HISTORICO_FILE = "historico.json"
 
@@ -33,21 +32,49 @@ LIGAS_PRINCIPAIS = {
 }
 
 # ==============================================================================
-# 2. FUNÇÕES AUXILIARES (API, HISTÓRICO E DISCORD)
+# 2. FUNÇÕES AUXILIARES (API, HISTÓRICO, JSON E DISCORD)
 # ==============================================================================
+def estrutura_base_historico():
+    return {
+        "ultima_atualizacao": "",
+        "estatisticas": {
+            "total_multiplas": 0,
+            "greens_multipla": 0,
+            "reds_multipla": 0,
+            "taxa_acerto_multipla": 0,
+            "total_jogos": 0,
+            "greens_jogos": 0,
+            "reds_jogos": 0,
+            "taxa_acerto_jogos": 0,
+        },
+        "desempenho_bots": {
+            "estatistico_forma": {"acertos": 0, "total": 0, "score": 0},
+            "estatistico_golos": {"acertos": 0, "total": 0, "score": 0},
+            "valor": {"acertos": 0, "total": 0, "score": 0},
+            "risco": {"acertos": 0, "total": 0, "score": 0},
+        },
+        "licoes_aprendidas": [],
+        "bots": {},
+        "historico": [],
+    }
+
+
 def carregar_historico():
     if os.path.exists(HISTORICO_FILE):
         try:
             with open(HISTORICO_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
+                dados = json.load(f)
+            base = estrutura_base_historico()
+            for k, v in base.items():
+                dados.setdefault(k, v)
+            for k, v in base["estatisticas"].items():
+                dados["estatisticas"].setdefault(k, v)
+            for k, v in base["desempenho_bots"].items():
+                dados["desempenho_bots"].setdefault(k, v)
+            return dados
         except Exception:
             pass
-    return {
-        "ultima_atualizacao": "",
-        "estatisticas": {"total_analises": 0, "acertos": 0, "erros": 0, "taxa_acerto": 0},
-        "bots": {},
-        "historico": [],
-    }
+    return estrutura_base_historico()
 
 
 def guardar_historico(dados):
@@ -66,7 +93,7 @@ def enviar_discord(mensagem):
         req = urllib.request.Request(
             DISCORD_WEBHOOK_URL,
             data=payload,
-            headers={"Content-Type": "application/json", "User-Agent": "BotsApostas/1.0"},
+            headers={"Content-Type": "application/json", "User-Agent": "BotsApostas/2.0"},
             method="POST",
         )
         try:
@@ -82,27 +109,18 @@ def obter_jogos_do_dia(data_str):
         print("Aviso: FOOTBALL_API_KEY não configurada.")
         return []
 
-    # Usa ?date= para obter EXATAMENTE os jogos do próprio dia em UTC
     url = f"https://api.football-data.org/v4/matches?date={data_str}"
     req = urllib.request.Request(url, headers={"X-Auth-Token": FOOTBALL_API_KEY})
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             matches = data.get("matches", [])
-            codigos_disponiveis = sorted(
-                set(m.get("competition", {}).get("code", "?") for m in matches)
-            )
-            print(f"API ({data_str}): {len(matches)} jogos totais. Ligas: {codigos_disponiveis}")
-
             filtrados = [
                 m for m in matches if m.get("competition", {}).get("code") in LIGAS_PRINCIPAIS
             ]
-            print(f"Jogos após filtro LIGAS_PRINCIPAIS: {len(filtrados)}")
-
+            print(f"API ({data_str}): {len(matches)} totais | {len(filtrados)} ligas principais")
             if not filtrados and matches:
-                print("Sem jogos nas ligas principais; a usar fallback com jogos disponíveis na API.")
                 return matches[:15]
-
             return filtrados[:30]
     except Exception as e:
         print(f"Erro ao obter jogos: {e}")
@@ -120,26 +138,46 @@ def chamar_bot(prompt, tentativas=3):
         except Exception as e:
             print(f"Erro no bot (tentativa {tentativa}/{tentativas}): {e}")
             if tentativa < tentativas:
-                espera = 5 * tentativa
-                print(f"A aguardar {espera}s antes de tentar novamente...")
-                time.sleep(espera)
+                time.sleep(5 * tentativa)
             else:
                 return f"Erro ao executar bot após {tentativas} tentativas: {e}"
 
 
+def extrair_json(texto):
+    try:
+        match = re.search(r"\{.*\}", texto, re.DOTALL)
+        if match:
+            return json.loads(match.group(0))
+    except Exception as e:
+        print(f"Falha ao extrair JSON: {e}")
+    return None
+
+
+def formatar_licoes(hist):
+    licoes = hist.get("licoes_aprendidas", [])[-10:]
+    if not licoes:
+        return "Sem aprendizagens anteriores ainda. Segue a análise estatística normal."
+    return (
+        "Usa estas notas como CONTEXTO (nunca como proibição absoluta — analisa sempre o adversário e o momento de cada jogo):\n"
+        + "\n".join([f"- {l}" for l in licoes])
+    )
+
+
 # ==============================================================================
-# 3. ROTINA DA MANHÃ — OS 5 BOTS (09:00 UTC)
+# 3. ROTINA DA MANHÃ — OS 5 BOTS COM AUTO-APRENDIZAGEM CONTEXTUAL (09:00 UTC)
 # ==============================================================================
 def executar_analise_diaria():
     hoje = datetime.date.today()
     data_iso = hoje.strftime("%Y-%m-%d")
     data_pt = hoje.strftime("%d/%m/%Y")
 
+    hist = carregar_historico()
+    licoes_txt = formatar_licoes(hist)
+
     jogos = obter_jogos_do_dia(data_iso)
     if not jogos:
         msg = f"**Relatório ({data_pt}):** Sem jogos disponíveis na API hoje."
         enviar_discord(msg)
-        hist = carregar_historico()
         hist["ultima_atualizacao"] = f"{data_pt} — Sem jogos nas ligas principais"
         guardar_historico(hist)
         return
@@ -155,25 +193,29 @@ def executar_analise_diaria():
     # 1. Bot Estatístico (Forma)
     prompt_forma = f"""
 És o Bot Estatístico (Forma), especialista no mercado 1X2 e Dupla Hipótese.
-Analisa os jogos abaixo considerando força relativa, fator casa/fora e consistência recente:
+APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibição):
+{licoes_txt}
 
+Analisa os jogos de hoje ({data_pt}):
 {lista_jogos_txt}
 
-Seleciona os 8 jogos com maior confiança estatística e indica a tua leitura (1X2 ou Dupla Hipótese) em 1 linha curta por jogo.
+Seleciona os 8 jogos com maior confiança estatística e indica a leitura (1X2 ou Dupla Hipótese) em 1 linha curta por jogo.
 """
     res_forma = chamar_bot(prompt_forma)
     time.sleep(3)
 
-    # 2. Bot Estatístico (Golos) — OBRIGADO A VARIAR AS LINHAS (0.5, 1.5, 2.5, 3.5)
+    # 2. Bot Estatístico (Golos) — VARIANDO LINHAS 0.5, 1.5, 2.5 e 3.5
     prompt_golos = f"""
 És o Bot Estatístico (Golos), especialista em mercados de golos.
-Analisa os jogos abaixo usando expectativas de golos (GM/GS) e perfil ofensivo/defensivo:
+APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibição):
+{licoes_txt}
 
+Analisa os jogos de hoje ({data_pt}):
 {lista_jogos_txt}
 
 REGRAS OBRIGATÓRIAS:
 1. PROIBIDO escolher "Mais de 2.5" para todos os jogos.
-2. Avalia TODAS as linhas: Mais/Menos 0.5, 1.5, 2.5 e 3.5 golos (usa linhas como Mais de 1.5, Menos de 3.5, Menos de 2.5 ou Mais de 3.5 quando fizerem mais sentido para o perfil do jogo).
+2. Avalia TODAS as linhas: Mais/Menos 0.5, 1.5, 2.5 e 3.5 golos.
 3. Escolhe os 8 jogos com melhor relação risco/retorno.
 4. Formato curto (1 linha por jogo):
 - [Casa vs Fora] — [Linha exata: Mais/Menos 0.5/1.5/2.5/3.5] | BTTS: [Sim/Não]
@@ -181,14 +223,15 @@ REGRAS OBRIGATÓRIAS:
     res_golos = chamar_bot(prompt_golos)
     time.sleep(3)
 
-    # 3. Bot de Valor / Odds — 1 ÚNICA MÚLTIPLA FINAL (SEM FORÇAR MISTURA)
+    # 3. Bot de Valor — 1 ÚNICA MÚLTIPLA FINAL (SEM FORÇAR MISTURA)
     prompt_valor = f"""
-És o Bot de Valor / Odds.
-Com base nas análises dos dois bots (Forma e Golos), constrói APENAS 1 ÚNICA MÚLTIPLA FINAL (entre 3 e 6 jogos) escolhendo puramente pela QUALIDADE e CONFIANÇA estatística.
+És o Bot de Valor. NÃO fales de odds nem inventes valores de odds.
+APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibição):
+{licoes_txt}
 
-REGRAS:
-- NÃO és obrigado a misturar os dois bots: se as melhores escolhas forem só de Forma, usa só Forma; se forem só de Golos, usa só Golos; se o melhor for misturar, mistura.
-- Indica para cada jogo: nome do jogo, mercado exato e [Forma] ou [Golos].
+Constrói APENAS 1 ÚNICA MÚLTIPLA FINAL (entre 3 e 6 jogos) escolhendo puramente pela QUALIDADE e CONFIANÇA estatística.
+NÃO és obrigado a misturar Forma e Golos — usa só o que for melhor.
+Indica para cada jogo: nome do jogo, mercado exato e [Forma] ou [Golos].
 
 --- FORMA ---
 {res_forma}
@@ -199,16 +242,20 @@ REGRAS:
     res_valor = chamar_bot(prompt_valor)
     time.sleep(3)
 
-    # 4. Bot de Gestão de Risco — PODE AJUSTAR A LINHA OU REMOVER O JOGO
+    # 4. Bot de Gestão de Risco — AJUSTE REAL + STAKE RECOMENDADA
     prompt_risco = f"""
-És o Bot de Gestão de Risco (com poder de ajuste).
+És o Bot de Gestão de Risco (com poder de ajuste e gestão de stake).
+APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibição):
+{licoes_txt}
+
 Revê a múltipla abaixo:
 1. Se encontrares algum jogo-armadilha, **NÃO o deixes igual**:
-   - Ajusta o mercado para uma opção mais segura (ex.: mudar "Mais de 2.5" para "Mais de 1.5" ou "Menos de 3.5"/"Menos de 1.5", ou mudar Vitória seca para Dupla Hipótese 1X/X2), OU remove o jogo da múltipla se continuar arriscado.
+   - Ajusta o mercado para uma opção mais segura (ex.: Vitória seca -> Dupla Hipótese 1X/X2, Mais de 2.5 -> Mais de 1.5 ou Menos de 3.5), OU remove o jogo se continuar arriscado.
 2. Devolve a **Múltipla Final Ajustada**.
-3. No fim, escreve em 2 linhas:
+3. No fim, escreve:
    - Nível de Confiança: [Baixa / Média / Alta]
-   - Ajuste feito: [explica em 1 frase curta que jogo foi ajustado/removido e porquê, ou "Nenhum ajuste necessário"]
+   - Stake Recomendada: [0.5u / 1u / 1.5u]
+   - Ajuste feito: [1 frase curta explicando o que mudou, ou "Nenhum ajuste necessário"]
 
 {res_valor}
 """
@@ -218,23 +265,21 @@ Revê a múltipla abaixo:
     # 5. Bot Editor (Chefe)
     prompt_editor = f"""
 És o Bot Editor (Chefe).
-Monta o relatório final curto e completo para enviar no Discord (data: {data_pt}).
-NÃO cortes nenhuma secção e mantém o texto total com MENOS de 1700 caracteres para caber inteiro numa única mensagem do Discord.
+Monta o relatório final curto e executivo para o Discord (data: {data_pt}). NÃO menciones odds.
+Mantém o texto com MENOS de 1700 caracteres.
 
 Estrutura OBRIGATÓRIA:
 ### 1. 🏆 A Melhor Múltipla do Dia (Final Ajustada)
-(lista apenas os jogos e a aposta final já ajustada pelo Bot de Risco, indicando [Forma] ou [Golos] em cada linha)
+(lista apenas os jogos, mercado exato já ajustado e [Forma] ou [Golos])
 
 ### 2. 🛡️ Avaliação do Bot de Risco
-(nível de confiança + que jogo foi ajustado ou removido e porquê)
+(nível de confiança + stake recomendada + ajuste feito)
 
 --- MÚLTIPLA E AJUSTES DO RISCO ---
 {res_risco}
 """
     res_editor = chamar_bot(prompt_editor)
 
-    # Guardar no historico.json para o Escritório 3D
-    hist = carregar_historico()
     hist["ultima_atualizacao"] = f"{data_pt} — Relatório enviado ({len(jogos)} jogos)"
     hist["bots"] = {
         "estatistico_forma": res_forma,
@@ -248,8 +293,13 @@ Estrutura OBRIGATÓRIA:
         {
             "data": data_pt,
             "relatorio": res_editor,
-            "auditoria": "A aguardar resultados finais (23:30 UTC)",
+            "auditoria": "A aguardar auditoria da manhã seguinte (08:30 UTC)",
             "estado": "A aguardar",
+            "resultado_multipla": None,
+            "jogos_avaliados": [],
+            "stake": None,
+            "retorno": None,
+            "lucro": None,
         },
     )
     guardar_historico(hist)
@@ -258,16 +308,16 @@ Estrutura OBRIGATÓRIA:
 
 
 # ==============================================================================
-# 4. ROTINA DA NOITE — BOT AUDITOR (23:30 UTC)
+# 4. ROTINA DE AUDITORIA — ONTEM + SCORE DOS BOTS + APRENDIZAGEM (08:30 UTC)
 # ==============================================================================
-def executar_auditoria_noturna():
-    hoje = datetime.date.today()
-    data_iso = hoje.strftime("%Y-%m-%d")
-    data_pt = hoje.strftime("%d/%m/%Y")
+def executar_auditoria_matinal():
+    alvo = datetime.date.today() - datetime.timedelta(days=1)
+    data_iso = alvo.strftime("%Y-%m-%d")
+    data_pt = alvo.strftime("%d/%m/%Y")
 
     jogos = obter_jogos_do_dia(data_iso)
     if not jogos:
-        print("Sem jogos para auditar hoje.")
+        print(f"Sem jogos encontrados para auditar em {data_pt}.")
         return
 
     resultados_txt = "\n".join(
@@ -279,33 +329,107 @@ def executar_auditoria_noturna():
     )
 
     hist = carregar_historico()
-    entrada_hoje = next((i for i in hist.get("historico", []) if i.get("data") == data_pt), None)
-    relatorio_manha = entrada_hoje.get("relatorio", "Sem relatório guardado.") if entrada_hoje else "Sem relatório guardado."
+    entrada_dia = next((i for i in hist.get("historico", []) if i.get("data") == data_pt), None)
+    if not entrada_dia:
+        print(f"Sem relatório guardado para {data_pt}.")
+        return
+
+    relatorio_dia = entrada_dia.get("relatorio", "")
 
     prompt_auditor = f"""
-És o Bot Auditor.
-Compara a múltipla enviada esta manhã com os resultados finais reais abaixo e faz um resumo objetivo de ACERTOS (Greens) e FALHAS (Reds):
+És o Bot Auditor com função de auto-aprendizagem contextual.
+Compara a múltipla de {data_pt} com os resultados finais abaixo.
 
---- RELATÓRIO DA MANHÃ ---
-{relatorio_manha}
+REGRAS:
+- Se algum jogo estiver com "None - None" ou estado diferente de FINISHED, marca como "PENDENTE" (NÃO digas que foi adiado).
+- Devolve APENAS um objeto JSON válido com esta estrutura exata (sem texto fora do JSON):
+{{
+  "resultado_multipla": "GREEN" | "RED" | "PENDENTE",
+  "resumo_discord": "Texto curto com Greens, Reds, Pendentes e 1 frase de balanço.",
+  "jogos": [
+    {{"jogo": "Equipa A vs Equipa B", "mercado": "...", "origem": "Forma" | "Golos", "placar": "X-Y", "estado": "GREEN" | "RED" | "PENDENTE"}}
+  ],
+  "desempenho_bots": {{
+    "estatistico_forma": {{"acertos": 0, "total": 0}},
+    "estatistico_golos": {{"acertos": 0, "total": 0}},
+    "valor": {{"acertos": 0, "total": 0}},
+    "risco": {{"acertos": 0, "total": 0}}
+  }},
+  "licao_aprendida": "1 frase curta e contextual sobre o que correu MAL (e porquê naquele tipo de jogo) OU o que correu BEM (padrão a repetir). Nunca proíbas uma equipa ou mercado de forma absoluta."
+}}
+
+--- RELATÓRIO ({data_pt}) ---
+{relatorio_dia}
 
 --- RESULTADOS FINAIS ---
 {resultados_txt}
 """
-    res_auditoria = chamar_bot(prompt_auditor)
+    bruto = chamar_bot(prompt_auditor)
+    dados = extrair_json(bruto)
 
-    if entrada_hoje:
-        entrada_hoje["auditoria"] = res_auditoria
-        entrada_hoje["estado"] = "Verificado"
+    if dados:
+        res_multipla = dados.get("resultado_multipla", "PENDENTE")
+        resumo = dados.get("resumo_discord", bruto)
+        licao = dados.get("licao_aprendida", "").strip()
+
+        entrada_dia["auditoria"] = resumo
+        entrada_dia["estado"] = "Verificado" if res_multipla in ("GREEN", "RED") else "Pendente"
+        entrada_dia["resultado_multipla"] = res_multipla
+        entrada_dia["jogos_avaliados"] = dados.get("jogos", [])
+
+        # Atualizar estatísticas globais
+        est = hist["estatisticas"]
+        if res_multipla in ("GREEN", "RED"):
+            est["total_multiplas"] += 1
+            if res_multipla == "GREEN":
+                est["greens_multipla"] += 1
+            else:
+                est["reds_multipla"] += 1
+            est["taxa_acerto_multipla"] = round(
+                (est["greens_multipla"] / est["total_multiplas"]) * 100, 1
+            )
+
+        for j in dados.get("jogos", []):
+            if j.get("estado") in ("GREEN", "RED"):
+                est["total_jogos"] += 1
+                if j.get("estado") == "GREEN":
+                    est["greens_jogos"] += 1
+                else:
+                    est["reds_jogos"] += 1
+        if est["total_jogos"] > 0:
+            est["taxa_acerto_jogos"] = round((est["greens_jogos"] / est["total_jogos"]) * 100, 1)
+
+        # Atualizar score de cada bot (0 a 100%)
+        db = hist["desempenho_bots"]
+        for bot_nome, vals in dados.get("desempenho_bots", {}).items():
+            if bot_nome in db:
+                db[bot_nome]["acertos"] += int(vals.get("acertos", 0))
+                db[bot_nome]["total"] += int(vals.get("total", 0))
+                if db[bot_nome]["total"] > 0:
+                    db[bot_nome]["score"] = round(
+                        (db[bot_nome]["acertos"] / db[bot_nome]["total"]) * 100
+                    )
+
+        # Guardar aprendizagem contextual (Greens e Reds)
+        if licao:
+            hist["licoes_aprendidas"].append(f"[{data_pt}] {licao}")
+            hist["licoes_aprendidas"] = hist["licoes_aprendidas"][-15:]
+
+        msg_discord = f"🧾 **Auditoria de {data_pt} — {res_multipla}**\n\n{resumo}"
+        if licao:
+            msg_discord += f"\n\n🧠 **Aprendizagem do dia:** {licao}"
+    else:
+        entrada_dia["auditoria"] = bruto
+        entrada_dia["estado"] = "Verificado"
+        msg_discord = f"🧾 **Auditoria de {data_pt}**\n\n{bruto}"
 
     hist["ultima_atualizacao"] = f"{data_pt} — Auditoria concluída"
     guardar_historico(hist)
-
-    enviar_discord(f"🧾 **Auditoria da Noite ({data_pt})**\n\n{res_auditoria}")
+    enviar_discord(msg_discord)
 
 
 if __name__ == "__main__":
     if MODO == "auditoria":
-        executar_auditoria_noturna()
+        executar_auditoria_matinal()
     else:
         executar_analise_diaria()
