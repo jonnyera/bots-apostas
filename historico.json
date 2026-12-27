@@ -1,17 +1,17 @@
 {
-  "ultima_atualizacao": "27/12/2026 — Relatório enviado (4 jogos)",
+  "ultima_atualizacao": "26/12/2026 — Auditoria concluída",
   "estatisticas": {
     "total_analises": 0,
     "acertos": 0,
     "erros": 0,
     "taxa_acerto": 0,
-    "total_multiplas": 1,
+    "total_multiplas": 2,
     "greens_multipla": 0,
-    "reds_multipla": 1,
+    "reds_multipla": 2,
     "taxa_acerto_multipla": 0.0,
-    "total_jogos": 5,
-    "greens_jogos": 3,
-    "reds_jogos": 2,
+    "total_jogos": 10,
+    "greens_jogos": 6,
+    "reds_jogos": 4,
     "taxa_acerto_jogos": 60.0
   },
   "bots": {
@@ -36,7 +36,7 @@
     {
       "data": "26/12/2026",
       "relatorio": "### 1. 🏆 A Melhor Múltipla do Dia (Final Ajustada)\n• Aston Villa vs Leeds United — Dupla Hipótese (1X) [Forma]\n• Tottenham vs Bournemouth — Mais de 1.5 [Golos]\n• Hull City vs Liverpool — 2 (Vitória do Liverpool) [Forma]\n• Wolves vs Swansea — Dupla Hipótese (1X) [Forma]\n• Sheffield Utd vs Middlesbrough — Menos de 3.5 [Golos]\n\n### 2. 🛡️ Avaliação do Bot de Risco\n• **Nível de Confiança:** Média\n• **Ajustes:** O Aston Villa e o Wolves foram movidos para Dupla Hipótese devido à irregularidade recente e à imprevisibilidade da Championship, mitigando riscos de surpresa. O jogo do Sheffield passou para Menos de 3.5 para dar margem a um duelo renhido.\n\n---\n📅 *Data: 26/12/2026 | Bot Editor (Chefe)*",
-      "auditoria": "Múltipla com 3 Greens e 2 Reds. O escorregão do Liverpool em Hull e a eficácia curta do Tottenham pesaram no saldo final, resultando num balanço negativo.",
+      "auditoria": "Múltipla com 3 Greens, 1 Red e 1 Pendente? Aguarda, análise final: 3 Greens, 2 Reds. O deslize do Liverpool em Hull e a eficácia baixa do Tottenham travaram o pleno. Balanço: 3 Greens e 2 Reds, resultando em RED na múltipla geral.",
       "estado": "Verificado",
       "resultado_multipla": "RED",
       "jogos_avaliados": [
@@ -110,13 +110,13 @@
   ],
   "desempenho_bots": {
     "estatistico_forma": {
-      "acertos": 2,
-      "total": 3,
+      "acertos": 4,
+      "total": 6,
       "score": 67
     },
     "estatistico_golos": {
-      "acertos": 1,
-      "total": 2,
+      "acertos": 2,
+      "total": 4,
       "score": 50
     },
     "valor": {
@@ -125,12 +125,13 @@
       "score": 0
     },
     "risco": {
-      "acertos": 3,
-      "total": 5,
+      "acertos": 6,
+      "total": 10,
       "score": 60
     }
   },
   "licoes_aprendidas": [
-    "[26/12/2026] Favorites away from home require deeper caution in historical block-low games, as seen in Liverpool's unexpected draw against resilient mid-table blocks."
+    "[26/12/2026] Favorites away from home require deeper caution in historical block-low games, as seen in Liverpool's unexpected draw against resilient mid-table blocks.",
+    "[26/12/2026] Equipas favoritas fora de casa em contextos de Boxing Day continuam vulneráveis a surpresas defensivas, exigindo cautela redobrada em mercados de over."
   ]
 }
