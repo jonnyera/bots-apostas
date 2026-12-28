@@ -93,7 +93,7 @@ def enviar_discord(mensagem):
         req = urllib.request.Request(
             DISCORD_WEBHOOK_URL,
             data=payload,
-            headers={"Content-Type": "application/json", "User-Agent": "BotsApostas/2.1"},
+            headers={"Content-Type": "application/json", "User-Agent": "BotsApostas/2.2"},
             method="POST",
         )
         try:
@@ -438,13 +438,22 @@ REGRAS OBRIGATÓRIAS:
         # Atualizar score de cada bot (0 a 100%)
         db = hist["desempenho_bots"]
         for bot_nome, vals in dados.get("desempenho_bots", {}).items():
-            if bot_nome in db:
+            if bot_nome in db and bot_nome != "valor":
                 db[bot_nome]["acertos"] += int(vals.get("acertos", 0))
                 db[bot_nome]["total"] += int(vals.get("total", 0))
                 if db[bot_nome]["total"] > 0:
                     db[bot_nome]["score"] = round(
                         (db[bot_nome]["acertos"] / db[bot_nome]["total"]) * 100
                     )
+
+        # Garantir que o Bot de Valor é sempre avaliado com base nos jogos da múltipla final
+        jogos_auditados = dados.get("jogos", [])
+        acertos_valor = sum(1 for j in jogos_auditados if j.get("estado") == "GREEN")
+        total_valor = sum(1 for j in jogos_auditados if j.get("estado") in ("GREEN", "RED"))
+        if total_valor > 0:
+            db["valor"]["acertos"] += acertos_valor
+            db["valor"]["total"] += total_valor
+            db["valor"]["score"] = round((db["valor"]["acertos"] / db["valor"]["total"]) * 100)
 
         # Guardar aprendizagem contextual (Greens e Reds)
         if licao:
