@@ -17,7 +17,7 @@ MODO = os.environ.get("MODO", "analise").strip().lower()  # "analise" (09:00) ou
 HISTORICO_FILE = "historico.json"
 
 client = genai.Client(api_key=GEMINI_API_KEY)
-MODELO_GEMINI = "gemini-3.5-flash-lite"
+MODELOS_GEMINI = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
 
 LIGAS_PRINCIPAIS = {
     "PL": "Premier League",
@@ -93,7 +93,7 @@ def enviar_discord(mensagem):
         req = urllib.request.Request(
             DISCORD_WEBHOOK_URL,
             data=payload,
-            headers={"Content-Type": "application/json", "User-Agent": "BotsApostas/2.0"},
+            headers={"Content-Type": "application/json", "User-Agent": "BotsApostas/2.1"},
             method="POST",
         )
         try:
@@ -104,46 +104,57 @@ def enviar_discord(mensagem):
         time.sleep(1)
 
 
-def obter_jogos_do_dia(data_str):
+def obter_jogos_do_dia(data_str, tentativas=4):
     if not FOOTBALL_API_KEY:
         print("Aviso: FOOTBALL_API_KEY não configurada.")
         return []
 
     url = f"https://api.football-data.org/v4/matches?date={data_str}"
-    req = urllib.request.Request(url, headers={"X-Auth-Token": FOOTBALL_API_KEY})
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            matches = data.get("matches", [])
-            filtrados = [
-                m for m in matches if m.get("competition", {}).get("code") in LIGAS_PRINCIPAIS
-            ]
-            print(f"API ({data_str}): {len(matches)} totais | {len(filtrados)} ligas principais")
-            if not filtrados and matches:
-                return matches[:15]
-            return filtrados[:30]
-    except Exception as e:
-        print(f"Erro ao obter jogos: {e}")
-        return []
+    for tentativa in range(1, tentativas + 1):
+        req = urllib.request.Request(url, headers={"X-Auth-Token": FOOTBALL_API_KEY})
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                matches = data.get("matches", [])
+                filtrados = [
+                    m for m in matches if m.get("competition", {}).get("code") in LIGAS_PRINCIPAIS
+                ]
+                print(f"API ({data_str}): {len(matches)} totais | {len(filtrados)} ligas principais")
+                if not filtrados and matches:
+                    return matches[:15]
+                return filtrados[:30]
+        except Exception as e:
+            print(f"Erro ao obter jogos (tentativa {tentativa}/{tentativas}): {e}")
+            if tentativa < tentativas:
+                espera = 10 * tentativa
+                print(f"A aguardar {espera}s antes de tentar novamente...")
+                time.sleep(espera)
+    return []
 
 
 def chamar_bot(prompt, tentativas=3):
-    for tentativa in range(1, tentativas + 1):
-        try:
-            resp = client.models.generate_content(
-                model=MODELO_GEMINI,
-                contents=prompt,
-            )
-            return resp.text.strip()
-        except Exception as e:
-            print(f"Erro no bot (tentativa {tentativa}/{tentativas}): {e}")
-            if tentativa < tentativas:
-                time.sleep(5 * tentativa)
-            else:
-                return f"Erro ao executar bot após {tentativas} tentativas: {e}"
+    """Chama o Gemini com retry e modelo de reserva. Devolve None se falhar tudo."""
+    for modelo in MODELOS_GEMINI:
+        for tentativa in range(1, tentativas + 1):
+            try:
+                resp = client.models.generate_content(
+                    model=modelo,
+                    contents=prompt,
+                )
+                texto = (resp.text or "").strip()
+                if texto:
+                    return texto
+            except Exception as e:
+                print(f"Erro no modelo {modelo} (tentativa {tentativa}/{tentativas}): {e}")
+                if tentativa < tentativas:
+                    time.sleep(10 * tentativa)
+        print(f"A tentar modelo de reserva após falha em {modelo}...")
+    return None
 
 
 def extrair_json(texto):
+    if not texto:
+        return None
     try:
         match = re.search(r"\{.*\}", texto, re.DOTALL)
         if match:
@@ -176,7 +187,7 @@ def executar_analise_diaria():
 
     jogos = obter_jogos_do_dia(data_iso)
     if not jogos:
-        msg = f"**Relatório ({data_pt}):** Sem jogos disponíveis na API hoje."
+        msg = f"⚠️ **Relatório ({data_pt}):** Sem jogos disponíveis na API hoje (ou erro temporário após várias tentativas)."
         enviar_discord(msg)
         hist["ultima_atualizacao"] = f"{data_pt} — Sem jogos nas ligas principais"
         guardar_historico(hist)
@@ -196,40 +207,47 @@ def executar_analise_diaria():
 APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibição):
 {licoes_txt}
 
-Analisa os jogos de hoje ({data_pt}):
+REGRA DE OURO: Analisa EXCLUSIVAMENTE os jogos listados abaixo para hoje ({data_pt}). É PROIBIDO inventar jogos fora desta lista.
 {lista_jogos_txt}
 
-Seleciona os 8 jogos com maior confiança estatística e indica a leitura (1X2 ou Dupla Hipótese) em 1 linha curta por jogo.
+Seleciona os melhores jogos com maior confiança estatística e indica a leitura (1X2 ou Dupla Hipótese) em 1 linha curta por jogo.
 """
     res_forma = chamar_bot(prompt_forma)
+    if not res_forma:
+        enviar_discord(f"⚠️ **Relatório ({data_pt}):** Falha temporária no Gemini (erro 503) no Bot de Forma. Sem relatório hoje para evitar jogos inventados.")
+        return
     time.sleep(3)
 
-    # 2. Bot Estatístico (Golos) — VARIANDO LINHAS 0.5, 1.5, 2.5 e 3.5
+    # 2. Bot Estatístico (Golos)
     prompt_golos = f"""
 És o Bot Estatístico (Golos), especialista em mercados de golos.
 APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibição):
 {licoes_txt}
 
-Analisa os jogos de hoje ({data_pt}):
+REGRA DE OURO: Analisa EXCLUSIVAMENTE os jogos listados abaixo para hoje ({data_pt}). É PROIBIDO inventar jogos fora desta lista.
 {lista_jogos_txt}
 
 REGRAS OBRIGATÓRIAS:
 1. PROIBIDO escolher "Mais de 2.5" para todos os jogos.
 2. Avalia TODAS as linhas: Mais/Menos 0.5, 1.5, 2.5 e 3.5 golos.
-3. Escolhe os 8 jogos com melhor relação risco/retorno.
+3. Escolhe os jogos com melhor relação risco/retorno.
 4. Formato curto (1 linha por jogo):
 - [Casa vs Fora] — [Linha exata: Mais/Menos 0.5/1.5/2.5/3.5] | BTTS: [Sim/Não]
 """
     res_golos = chamar_bot(prompt_golos)
+    if not res_golos:
+        enviar_discord(f"⚠️ **Relatório ({data_pt}):** Falha temporária no Gemini (erro 503) no Bot de Golos. Sem relatório hoje para evitar jogos inventados.")
+        return
     time.sleep(3)
 
-    # 3. Bot de Valor — 1 ÚNICA MÚLTIPLA FINAL (SEM FORÇAR MISTURA)
+    # 3. Bot de Valor — 1 ÚNICA MÚLTIPLA FINAL
     prompt_valor = f"""
 És o Bot de Valor. NÃO fales de odds nem inventes valores de odds.
 APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibição):
 {licoes_txt}
 
-Constrói APENAS 1 ÚNICA MÚLTIPLA FINAL (entre 3 e 6 jogos) escolhendo puramente pela QUALIDADE e CONFIANÇA estatística.
+REGRA DE OURO: Usa EXCLUSIVAMENTE os jogos que estão nas análises abaixo. É PROIBIDO inventar jogos fora desta lista.
+Constrói APENAS 1 ÚNICA MÚLTIPLA FINAL (entre 2 e 6 jogos, conforme os jogos disponíveis) escolhendo puramente pela QUALIDADE e CONFIANÇA estatística.
 NÃO és obrigado a misturar Forma e Golos — usa só o que for melhor.
 Indica para cada jogo: nome do jogo, mercado exato e [Forma] ou [Golos].
 
@@ -240,33 +258,38 @@ Indica para cada jogo: nome do jogo, mercado exato e [Forma] ou [Golos].
 {res_golos}
 """
     res_valor = chamar_bot(prompt_valor)
+    if not res_valor:
+        enviar_discord(f"⚠️ **Relatório ({data_pt}):** Falha temporária no Gemini (erro 503) no Bot de Valor. Sem relatório hoje para evitar jogos inventados.")
+        return
     time.sleep(3)
 
-    # 4. Bot de Gestão de Risco — AJUSTE REAL + STAKE RECOMENDADA
+    # 4. Bot de Gestão de Risco
     prompt_risco = f"""
 És o Bot de Gestão de Risco (com poder de ajuste e gestão de stake).
 APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibição):
 {licoes_txt}
 
-Revê a múltipla abaixo:
-1. Se encontrares algum jogo-armadilha, **NÃO o deixes igual**:
-   - Ajusta o mercado para uma opção mais segura (ex.: Vitória seca -> Dupla Hipótese 1X/X2, Mais de 2.5 -> Mais de 1.5 ou Menos de 3.5), OU remove o jogo se continuar arriscado.
+Revê a múltipla abaixo (NÃO inventes jogos novos):
+1. Se encontrares algum jogo-armadilha, ajusta o mercado para uma opção mais segura (ex.: Vitória seca -> Dupla Hipótese 1X/X2, Mais de 2.5 -> Mais de 1.5 ou Menos de 3.5), OU remove o jogo se continuar arriscado.
 2. Devolve a **Múltipla Final Ajustada**.
 3. No fim, escreve:
-   - Nível de Confiança: [Baixa / Média / Alta]
-   - Stake Recomendada: [0.5u / 1u / 1.5u]
-   - Ajuste feito: [1 frase curta explicando o que mudou, ou "Nenhum ajuste necessário"]
+  - Nível de Confiança: [Baixa / Média / Alta]
+  - Stake Recomendada: [0.5u / 1u / 1.5u]
+  - Ajuste feito: [1 frase curta explicando o que mudou, ou "Nenhum ajuste necessário"]
 
 {res_valor}
 """
     res_risco = chamar_bot(prompt_risco)
+    if not res_risco:
+        enviar_discord(f"⚠️ **Relatório ({data_pt}):** Falha temporária no Gemini (erro 503) no Bot de Risco. Sem relatório hoje para evitar jogos inventados.")
+        return
     time.sleep(3)
 
     # 5. Bot Editor (Chefe)
     prompt_editor = f"""
 És o Bot Editor (Chefe).
-Monta o relatório final curto e executivo para o Discord (data: {data_pt}). NÃO menciones odds.
-Mantém o texto com MENOS de 1700 caracteres.
+Monta o relatório final curto e executivo para o Discord em Português de Portugal (data: {data_pt}). NÃO menciones odds.
+Mantém o texto com MENOS de 1700 caracteres. É PROIBIDO inventar jogos fora do texto abaixo.
 
 Estrutura OBRIGATÓRIA:
 ### 1. 🏆 A Melhor Múltipla do Dia (Final Ajustada)
@@ -279,6 +302,9 @@ Estrutura OBRIGATÓRIA:
 {res_risco}
 """
     res_editor = chamar_bot(prompt_editor)
+    if not res_editor:
+        enviar_discord(f"⚠️ **Relatório ({data_pt}):** Falha temporária no Gemini (erro 503) no Bot Editor. Sem relatório hoje para evitar jogos inventados.")
+        return
 
     hist["ultima_atualizacao"] = f"{data_pt} — Relatório enviado ({len(jogos)} jogos)"
     hist["bots"] = {
@@ -288,7 +314,10 @@ Estrutura OBRIGATÓRIA:
         "risco": res_risco,
         "editor": res_editor,
     }
-    hist.setdefault("historico", []).insert(
+
+    # Evitar duplicados no mesmo dia: remove qualquer entrada anterior com a mesma data
+    hist["historico"] = [i for i in hist.get("historico", []) if i.get("data") != data_pt]
+    hist["historico"].insert(
         0,
         {
             "data": data_pt,
@@ -317,7 +346,9 @@ def executar_auditoria_matinal():
 
     jogos = obter_jogos_do_dia(data_iso)
     if not jogos:
-        print(f"Sem jogos encontrados para auditar em {data_pt}.")
+        msg = f"⚠️ **Auditoria ({data_pt}):** Não foi possível obter os resultados na API (erro temporário após várias tentativas)."
+        print(msg)
+        enviar_discord(msg)
         return
 
     resultados_txt = "\n".join(
@@ -340,12 +371,13 @@ def executar_auditoria_matinal():
 És o Bot Auditor com função de auto-aprendizagem contextual.
 Compara a múltipla de {data_pt} com os resultados finais abaixo.
 
-REGRAS:
+REGRAS OBRIGATÓRIAS:
+- ESCREVE TUDO (incluindo "resumo_discord" e "licao_aprendida") ESTRITAMENTE EM PORTUGUÊS DE PORTUGAL (PT-PT). PROIBIDO escrever em inglês.
 - Se algum jogo estiver com "None - None" ou estado diferente de FINISHED, marca como "PENDENTE" (NÃO digas que foi adiado).
 - Devolve APENAS um objeto JSON válido com esta estrutura exata (sem texto fora do JSON):
 {{
   "resultado_multipla": "GREEN" | "RED" | "PENDENTE",
-  "resumo_discord": "Texto curto com Greens, Reds, Pendentes e 1 frase de balanço.",
+  "resumo_discord": "Texto curto em PT-PT com Greens, Reds, Pendentes e 1 frase de balanço.",
   "jogos": [
     {{"jogo": "Equipa A vs Equipa B", "mercado": "...", "origem": "Forma" | "Golos", "placar": "X-Y", "estado": "GREEN" | "RED" | "PENDENTE"}}
   ],
@@ -355,7 +387,7 @@ REGRAS:
     "valor": {{"acertos": 0, "total": 0}},
     "risco": {{"acertos": 0, "total": 0}}
   }},
-  "licao_aprendida": "1 frase curta e contextual sobre o que correu MAL (e porquê naquele tipo de jogo) OU o que correu BEM (padrão a repetir). Nunca proíbas uma equipa ou mercado de forma absoluta."
+  "licao_aprendida": "1 frase curta e contextual EM PORTUGUÊS DE PORTUGAL sobre o que correu MAL (e porquê naquele tipo de jogo) OU o que correu BEM (padrão a repetir). Nunca proíbas uma equipa ou mercado de forma absoluta."
 }}
 
 --- RELATÓRIO ({data_pt}) ---
@@ -365,6 +397,10 @@ REGRAS:
 {resultados_txt}
 """
     bruto = chamar_bot(prompt_auditor)
+    if not bruto:
+        enviar_discord(f"⚠️ **Auditoria ({data_pt}):** Falha temporária no Gemini (erro 503). Tenta re-executar mais tarde.")
+        return
+
     dados = extrair_json(bruto)
 
     if dados:
