@@ -217,7 +217,7 @@
     <div class="space-y-4">
       <div>
         <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">O que analisou no último relatório</h3>
-        <div id="bot-analise" class="rounded-2xl bg-slate-900/60 border border-slate-800 p-4 text-sm text-slate-200 leading-relaxed whitespace-pre-line"></div>
+        <div id="bot-analise" class="rounded-2xl bg-slate-900/60 border border-slate-800 p-4 text-sm text-slate-200 leading-relaxed"></div>
       </div>
 
       <div>
@@ -301,6 +301,33 @@
   </div>
 
   <script>
+    // =========================================================================
+    // 0. FORMATADOR DE MARKDOWN LIMPO (REMOVE ###, **, *, etc.)
+    // =========================================================================
+    function formatarMarkdownLimpo(texto) {
+      if (!texto || typeof texto !== "string") return "";
+      let html = texto
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">");
+
+      // Títulos (###, ##, #)
+      html = html.replace(/^###\s*(.*)$/gm, '<div class="font-bold text-white text-[13px] mt-2 mb-1">$1</div>');
+      html = html.replace(/^##\s*(.*)$/gm, '<div class="font-bold text-sky-300 text-sm mt-2 mb-1">$1</div>');
+      html = html.replace(/^#\s*(.*)$/gm, '<div class="font-extrabold text-white text-sm mt-2 mb-1">$1</div>');
+
+      // Negrito (**texto**) e itálico (*texto*)
+      html = html.replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
+      html = html.replace(/\*(.*?)\*/g, '<em class="text-slate-300 italic">$1</em>');
+
+      // Linhas horizontais ---
+      html = html.replace(/^---$/gm, '<hr class="border-slate-700/60 my-2">');
+
+      // Quebras de linha
+      html = html.replace(/\n/g, '<br>');
+      return html;
+    }
+
     // =========================================================================
     // 1. DADOS DE EXEMPLO (FALLBACK) E CARREGAMENTO DE historico.json
     // =========================================================================
@@ -458,7 +485,7 @@
         const d = parseDataPT(item.data);
         if (!d) return true;
         const diffDias = Math.round((hoje - d) / (1000 * 60 * 60 * 24));
-        return diffDias <= 6; // Hoje + últimos 6 dias = janela de 7 dias
+        return diffDias <= 6;
       });
 
       const containerSep = document.getElementById("lista-separadores-historico");
@@ -477,8 +504,8 @@
           }
 
           const etiqueta = obterEtiquetaDia(item.data);
-          const resumo = item.relatorio || item.jogo || "Sem relatório disponível.";
-          const audit = item.auditoria || item.placar || "A aguardar jogos e auditoria (08:30 UTC do dia seguinte).";
+          const resumo = formatarMarkdownLimpo(item.relatorio || item.jogo || "Sem relatório disponível.");
+          const audit = formatarMarkdownLimpo(item.auditoria || item.placar || "A aguardar jogos e auditoria (08:30 UTC do dia seguinte).");
 
           const details = document.createElement("details");
           details.className = "group rounded-2xl bg-slate-900/70 border border-slate-800 overflow-hidden transition";
@@ -497,11 +524,11 @@
             <div class="px-4 pb-4 pt-2 border-t border-slate-800/80 space-y-3 text-xs leading-relaxed">
               <div>
                 <span class="block text-[10px] uppercase tracking-wider text-sky-400 font-semibold mb-1">Resumo / Jogos</span>
-                <div class="text-slate-200 whitespace-pre-line">${resumo}</div>
+                <div class="text-slate-200">${resumo}</div>
               </div>
               <div>
                 <span class="block text-[10px] uppercase tracking-wider text-amber-400 font-semibold mb-1">Auditoria / Resultados</span>
-                <div class="text-slate-300 whitespace-pre-line">${audit}</div>
+                <div class="text-slate-300">${audit}</div>
               </div>
             </div>
           `;
@@ -637,7 +664,7 @@
         botId === "editor"
           ? "Coordena e envia às 09:00 UTC"
           : (total > 0 ? `${acertos} acertos em ${total} análises` : "Aguardando primeira auditoria");
-      document.getElementById("bot-analise").textContent = bot.ultima_analise;
+      document.getElementById("bot-analise").innerHTML = formatarMarkdownLimpo(bot.ultima_analise);
       document.getElementById("bot-descricao").textContent = bot.descricao;
 
       const badge = document.getElementById("bot-avatar-badge");
