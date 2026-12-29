@@ -1,18 +1,18 @@
 {
-  "ultima_atualizacao": "28/12/2026 — Relatório enviado (3 jogos)",
+  "ultima_atualizacao": "28/12/2026 — Auditoria concluída",
   "estatisticas": {
     "total_analises": 0,
     "acertos": 0,
     "erros": 0,
     "taxa_acerto": 0,
-    "total_multiplas": 3,
-    "greens_multipla": 1,
+    "total_multiplas": 4,
+    "greens_multipla": 2,
     "reds_multipla": 2,
-    "taxa_acerto_multipla": 33.3,
-    "total_jogos": 13,
-    "greens_jogos": 9,
+    "taxa_acerto_multipla": 50.0,
+    "total_jogos": 16,
+    "greens_jogos": 12,
     "reds_jogos": 4,
-    "taxa_acerto_jogos": 69.2
+    "taxa_acerto_jogos": 75.0
   },
   "bots": {
     "estatistico_forma": "Análise estatística para os jogos de hoje (28/12/2026), aplicando a gestão de risco prudente (Dupla Hipótese) e considerando o contexto de favoritismo e blocos baixos:\n\n- **CS Marítimo vs Sporting Clube de Braga (18:00 UTC):** X2 (Braga favorito fora, mas exigindo cautela pelo contexto histórico de resistência em redutos difíceis).\n- **Gil Vicente FC vs FC Arouca (18:45 UTC):** 1X (Gil Vicente com ligeira vantagem em casa, salvaguardando a margem de segurança com dupla hipótese).\n- **FC Porto vs CD Nacional (20:45 UTC):** 1 (Porto superior no Dragão, assumindo o favoritismo em mercado 1X2 com gestão de risco controlada).",
@@ -25,10 +25,32 @@
     {
       "data": "28/12/2026",
       "relatorio": "### 1. 🏆 A Melhor Múltipla do Dia (Final Ajustada)\n1. **Marítimo vs SC Braga** - X2\n2. **Gil Vicente vs Arouca** - 1X\n3. **Porto vs Nacional** - 1\n\n### 2. 🛡️ Avaliação do Bot de Risco\n- **Nível de Confiança:** Alta\n- **Stake Recomendada:** 1.5u\n- **Ajuste feito:** Nenhum ajuste necessário; as seleções cumprem rigorosamente a política de margem de segurança e o uso de dupla hipótese para favoritos fora, garantindo proteção contra surpresas.",
-      "auditoria": "A aguardar auditoria da manhã seguinte (08:30 UTC)",
-      "estado": "A aguardar",
-      "resultado_multipla": null,
-      "jogos_avaliados": [],
+      "auditoria": "Múltipla 100% verde com 3 Greens e 0 Reds. O Braga cumpriu fora, o Gil Vicente segurou o empate e o Porto venceu com clareza em casa.",
+      "estado": "Verificado",
+      "resultado_multipla": "GREEN",
+      "jogos_avaliados": [
+        {
+          "jogo": "Marítimo vs SC Braga",
+          "mercado": "X2",
+          "origem": "Forma",
+          "placar": "0-2",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "Gil Vicente vs Arouca",
+          "mercado": "1X",
+          "origem": "Forma",
+          "placar": "1-1",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "Porto vs Nacional",
+          "mercado": "1",
+          "origem": "Forma",
+          "placar": "3-1",
+          "estado": "GREEN"
+        }
+      ],
       "stake": null,
       "retorno": null,
       "lucro": null
@@ -154,9 +176,9 @@
   ],
   "desempenho_bots": {
     "estatistico_forma": {
-      "acertos": 6,
-      "total": 8,
-      "score": 75
+      "acertos": 9,
+      "total": 11,
+      "score": 82
     },
     "estatistico_golos": {
       "acertos": 3,
@@ -164,19 +186,20 @@
       "score": 60
     },
     "valor": {
-      "acertos": 0,
-      "total": 0,
-      "score": 0
+      "acertos": 3,
+      "total": 3,
+      "score": 100
     },
     "risco": {
-      "acertos": 6,
-      "total": 10,
-      "score": 60
+      "acertos": 7,
+      "total": 11,
+      "score": 64
     }
   },
   "licoes_aprendidas": [
     "[26/12/2026] Favorites away from home require deeper caution in historical block-low games, as seen in Liverpool's unexpected draw against resilient mid-table blocks.",
     "[26/12/2026] Equipas favoritas fora de casa em contextos de Boxing Day continuam vulneráveis a surpresas defensivas, exigindo cautela redobrada em mercados de over.",
-    "[27/12/2026] A alargo de margem de segurança em derbies e a escolha prudente da dupla hipótese funcionaram na perfeição, devendo este padrão de gestão de risco ser repetido."
+    "[27/12/2026] A alargo de margem de segurança em derbies e a escolha prudente da dupla hipótese funcionaram na perfeição, devendo este padrão de gestão de risco ser repetido.",
+    "[28/12/2026] A aposta em dupla hipótese para favoritos a jogar fora revelou-se uma excelente estratégia de proteção, padrão que deve ser repetido em jornadas semelhantes."
   ]
 }
