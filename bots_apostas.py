@@ -29,6 +29,7 @@ LIGAS_PRINCIPAIS = {
     "PPL": "Primeira Liga",
     "DED": "Eredivisie",
     "CL": "Champions League",
+    "BSA": "Brasileirão Série A",
 }
 
 # ==============================================================================
@@ -93,7 +94,7 @@ def enviar_discord(mensagem):
         req = urllib.request.Request(
             DISCORD_WEBHOOK_URL,
             data=payload,
-            headers={"Content-Type": "application/json", "User-Agent": "BotsApostas/2.2"},
+            headers={"Content-Type": "application/json", "User-Agent": "BotsApostas/2.3"},
             method="POST",
         )
         try:
@@ -240,16 +241,18 @@ REGRAS OBRIGATÓRIAS:
         return
     time.sleep(3)
 
-    # 3. Bot de Valor — 1 ÚNICA MÚLTIPLA FINAL
+    # 3. Bot de Valor — 1 ÚNICA MÚLTIPLA FINAL (1 MERCADO POR JOGO)
     prompt_valor = f"""
 És o Bot de Valor. NÃO fales de odds nem inventes valores de odds.
 APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibição):
 {licoes_txt}
 
-REGRA DE OURO: Usa EXCLUSIVAMENTE os jogos que estão nas análises abaixo. É PROIBIDO inventar jogos fora desta lista.
-Constrói APENAS 1 ÚNICA MÚLTIPLA FINAL (entre 2 e 6 jogos, conforme os jogos disponíveis) escolhendo puramente pela QUALIDADE e CONFIANÇA estatística.
-NÃO és obrigado a misturar Forma e Golos — usa só o que for melhor.
-Indica para cada jogo: nome do jogo, mercado exato e [Forma] ou [Golos].
+REGRAS DE OURO:
+1. Usa EXCLUSIVAMENTE os jogos que estão nas análises abaixo. É PROIBIDO inventar jogos fora desta lista.
+2. Constrói APENAS 1 ÚNICA MÚLTIPLA FINAL (entre 2 e 6 jogos, conforme os jogos disponíveis) escolhendo puramente pela QUALIDADE e CONFIANÇA estatística.
+3. NÃO és obrigado a misturar Forma e Golos — usa só o que for melhor.
+4. **OBRIGATÓRIO PARA [Golos]:** Escolhe APENAS 1 mercado por jogo — OU a linha de golos (ex.: "Menos de 2.5 golos") OU o BTTS (ex.: "Ambas Marcam: Não"). NUNCA metas os dois mercados juntos no mesmo jogo (PROIBIDO escrever "| BTTS: ..." na múltipla final).
+5. Indica para cada jogo: nome do jogo, mercado exato (apenas 1) e [Forma] ou [Golos].
 
 --- FORMA ---
 {res_forma}
@@ -271,8 +274,9 @@ APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibi�
 
 Revê a múltipla abaixo (NÃO inventes jogos novos):
 1. Se encontrares algum jogo-armadilha, ajusta o mercado para uma opção mais segura (ex.: Vitória seca -> Dupla Hipótese 1X/X2, Mais de 2.5 -> Mais de 1.5 ou Menos de 3.5), OU remove o jogo se continuar arriscado.
-2. Devolve a **Múltipla Final Ajustada**.
-3. No fim, escreve:
+2. Garante que cada jogo tem APENAS 1 único mercado (ex.: se algum jogo tiver golos + BTTS juntos, mantém apenas o mais seguro).
+3. Devolve a **Múltipla Final Ajustada**.
+4. No fim, escreve:
   - Nível de Confiança: [Baixa / Média / Alta]
   - Stake Recomendada: [0.5u / 1u / 1.5u]
   - Ajuste feito: [1 frase curta explicando o que mudou, ou "Nenhum ajuste necessário"]
@@ -290,10 +294,11 @@ Revê a múltipla abaixo (NÃO inventes jogos novos):
 És o Bot Editor (Chefe).
 Monta o relatório final curto e executivo para o Discord em Português de Portugal (data: {data_pt}). NÃO menciones odds.
 Mantém o texto com MENOS de 1700 caracteres. É PROIBIDO inventar jogos fora do texto abaixo.
+Cada jogo da lista deve ter APENAS 1 mercado (nunca coloques "| BTTS:" junto com uma linha de golos).
 
 Estrutura OBRIGATÓRIA:
 ### 1. 🏆 A Melhor Múltipla do Dia (Final Ajustada)
-(lista apenas os jogos, mercado exato já ajustado e [Forma] ou [Golos])
+(lista apenas os jogos, 1 mercado exato já ajustado e [Forma] ou [Golos])
 
 ### 2. 🛡️ Avaliação do Bot de Risco
 (nível de confiança + stake recomendada + ajuste feito)
