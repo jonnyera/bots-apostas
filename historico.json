@@ -1,18 +1,18 @@
 {
-  "ultima_atualizacao": "29/12/2026 — Relatório enviado (17 jogos)",
+  "ultima_atualizacao": "29/12/2026 — Auditoria concluída",
   "estatisticas": {
     "total_analises": 0,
     "acertos": 0,
     "erros": 0,
     "taxa_acerto": 0,
-    "total_multiplas": 4,
-    "greens_multipla": 2,
+    "total_multiplas": 5,
+    "greens_multipla": 3,
     "reds_multipla": 2,
-    "taxa_acerto_multipla": 50.0,
-    "total_jogos": 16,
-    "greens_jogos": 12,
+    "taxa_acerto_multipla": 60.0,
+    "total_jogos": 20,
+    "greens_jogos": 16,
     "reds_jogos": 4,
-    "taxa_acerto_jogos": 75.0
+    "taxa_acerto_jogos": 80.0
   },
   "bots": {
     "estatistico_forma": "Aqui tens a análise estatística dos melhores jogos para hoje (29/12/2026), com foco na gestão de risco (aplicando as aprendizagens de proteção em favoritos fora e clássicos):\n\n- **Sport Lisboa e Benfica vs Sporting Clube de Portugal**: Dupla Hipótese (1X) — *Margem de segurança alargada para clássicos em casa.*\n- **Tottenham Hotspur FC vs Brighton & Hove Albion FC**: Dupla Hipótese (1X) — *Proteção aplicada a favoritos em duelos exigentes da Premier League.*\n- **Everton FC vs Manchester City FC**: Dupla Hipótese (X2) — *Cautela com favoritos fora de casa contra blocos baixos defensivos.*\n- **Burnley FC vs Lincoln City FC**: Vitória do Burnley (1) — *Forte probabilidade estatística para o favorito a jogar em casa.*",
@@ -25,10 +25,39 @@
     {
       "data": "29/12/2026",
       "relatorio": "### 1. 🏆 A Melhor Múltipla do Dia (Final Ajustada)\n• SL Benfica vs Sporting CP — Dupla Hipótese (1X)\n• Tottenham vs Brighton — Mais de 1.5 Golos\n• Everton vs Manchester City — Dupla Hipótese (X2)\n• Burnley vs Lincoln City — Dupla Hipótese (1X)\n\n### 2. 🛡️ Avaliação do Bot de Risco\n• **Nível de Confiança:** Alta\n• **Stake Recomendada:** 1u\n• **Ajuste Feito:** Ajustado o jogo do Burnley de Vitória Seca para Dupla Hipótese (1X), aplicando a margem de segurança preventiva contra surpresas de blocos baixos, em linha com a proteção exigida para favoritos e dérbis.",
-      "auditoria": "A aguardar auditoria da manhã seguinte (08:30 UTC)",
-      "estado": "A aguardar",
-      "resultado_multipla": null,
-      "jogos_avaliados": [],
+      "auditoria": "Múltipla bem-sucedida com 4 Greens e 0 Reds. O dérbi e os mercados de golos e proteção cumpriram perfeitamente os objetivos.",
+      "estado": "Verificado",
+      "resultado_multipla": "GREEN",
+      "jogos_avaliados": [
+        {
+          "jogo": "SL Benfica vs Sporting CP",
+          "mercado": "Dupla Hipótese (1X)",
+          "origem": "Forma",
+          "placar": "3-1",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "Tottenham vs Brighton",
+          "mercado": "Mais de 1.5 Golos",
+          "origem": "Golos",
+          "placar": "1-1",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "Everton vs Manchester City",
+          "mercado": "Dupla Hipótese (X2)",
+          "origem": "Forma",
+          "placar": "0-0",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "Burnley vs Lincoln City",
+          "mercado": "Dupla Hipótese (1X)",
+          "origem": "Forma",
+          "placar": "1-0",
+          "estado": "GREEN"
+        }
+      ],
       "stake": null,
       "retorno": null,
       "lucro": null
@@ -187,30 +216,31 @@
   ],
   "desempenho_bots": {
     "estatistico_forma": {
-      "acertos": 9,
-      "total": 11,
-      "score": 82
+      "acertos": 12,
+      "total": 14,
+      "score": 86
     },
     "estatistico_golos": {
-      "acertos": 3,
-      "total": 5,
-      "score": 60
+      "acertos": 4,
+      "total": 6,
+      "score": 67
     },
     "valor": {
-      "acertos": 3,
-      "total": 3,
+      "acertos": 7,
+      "total": 7,
       "score": 100
     },
     "risco": {
-      "acertos": 7,
-      "total": 11,
-      "score": 64
+      "acertos": 8,
+      "total": 12,
+      "score": 67
     }
   },
   "licoes_aprendidas": [
     "[26/12/2026] Favorites away from home require deeper caution in historical block-low games, as seen in Liverpool's unexpected draw against resilient mid-table blocks.",
     "[26/12/2026] Equipas favoritas fora de casa em contextos de Boxing Day continuam vulneráveis a surpresas defensivas, exigindo cautela redobrada em mercados de over.",
     "[27/12/2026] A alargo de margem de segurança em derbies e a escolha prudente da dupla hipótese funcionaram na perfeição, devendo este padrão de gestão de risco ser repetido.",
-    "[28/12/2026] A aposta em dupla hipótese para favoritos a jogar fora revelou-se uma excelente estratégia de proteção, padrão que deve ser repetido em jornadas semelhantes."
+    "[28/12/2026] A aposta em dupla hipótese para favoritos a jogar fora revelou-se uma excelente estratégia de proteção, padrão que deve ser repetido em jornadas semelhantes.",
+    "[29/12/2026] A aplicação criteriosa da dupla hipótese em jogos de grau de incerteza elevado garantiu a segurança necessária para assegurar o sucesso da múltipla."
   ]
 }
