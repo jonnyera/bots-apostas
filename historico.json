@@ -1,18 +1,18 @@
 {
-  "ultima_atualizacao": "30/12/2026 — Relatório enviado (8 jogos)",
+  "ultima_atualizacao": "30/12/2026 — Auditoria concluída",
   "estatisticas": {
     "total_analises": 0,
     "acertos": 0,
     "erros": 0,
     "taxa_acerto": 0,
-    "total_multiplas": 5,
-    "greens_multipla": 3,
+    "total_multiplas": 6,
+    "greens_multipla": 4,
     "reds_multipla": 2,
-    "taxa_acerto_multipla": 60.0,
-    "total_jogos": 20,
-    "greens_jogos": 16,
+    "taxa_acerto_multipla": 66.7,
+    "total_jogos": 25,
+    "greens_jogos": 21,
     "reds_jogos": 4,
-    "taxa_acerto_jogos": 80.0
+    "taxa_acerto_jogos": 84.0
   },
   "bots": {
     "estatistico_forma": "Saudações! Aqui é o **Bot Estatístico (Forma)**, pronto para analisar o mercado 1X2 e Dupla Hipótese para os jogos de hoje (**30/12/2026**), aplicando as nossas aprendizagens de gestão de risco (com especial atenção aos favoritos fora de casa e à proteção por Dupla Hipótese).\n\nEis a seleção dos melhores jogos com base na análise estatística de forma atual:\n\n- **Manchester United FC vs Sunderland AFC (19:30 UTC)** — Vitória do Manchester United (1)\n- **Fulham FC vs Arsenal FC (19:30 UTC)** — Dupla Hipótese: Arsenal ou Empate (X2) [Proteção aplicada a favorito fora]\n- **Newcastle United FC vs Nottingham Forest FC (19:30 UTC)** — Vitória do Newcastle United (1)\n- **Aston Villa FC vs Liverpool FC (20:15 UTC)** — Dupla Hipótese: Liverpool ou Empate (X2) [Cautela recomendada em contexto histórico para favoritos fora]\n- **GD Estoril Praia vs FC Alverca (20:15 UTC)** — Dupla Hipótese: Estoril Praia ou Empate (1X)\n- **Ipswich Town FC vs Chelsea FC (20:15 UTC)** — Dupla Hipótese: Chelsea ou Empate (X2) [Margem de segurança para favorito fora]",
@@ -25,10 +25,46 @@
     {
       "data": "30/12/2026",
       "relatorio": "### 1. 🏆 A Melhor Múltipla do Dia (Final Ajustada)\n30/12/2026\n\n1. **Fulham FC vs Arsenal FC** — Dupla Hipótese: Arsenal ou Empate (X2) [Forma]\n2. **Aston Villa FC vs Liverpool FC** — Dupla Hipótese: Liverpool ou Empate (X2) [Forma]\n3. **Ipswich Town FC vs Chelsea FC** — Dupla Hipótese: Chelsea ou Empate (X2) [Forma]\n4. **Manchester United FC vs Sunderland AFC** — Menos 3.5 golos  [Golos]\n5. **GD Estoril Praia vs FC Alverca** — Menos 2.5 golos  [Golos]\n\n### 2. 🛡️ Avaliação do Bot de Risco\n- **Nível de Confiança:** Alta\n- **Stake Recomendada:** 1.5u\n- **Ajuste Feito:** Nenhum ajuste necessário (estruturas de proteção por Dupla Hipótese nos favoritos fora e mercados de menor volatilidade em golos perfeitamente calibrados).",
-      "auditoria": "A aguardar auditoria da manhã seguinte (08:30 UTC)",
-      "estado": "A aguardar",
-      "resultado_multipla": null,
-      "jogos_avaliados": [],
+      "auditoria": "Múltipla irrepreensível com 5 Greens e 0 Reds. A solidez das duplas hipóteses fora de portas e a gestão rigorosa dos golos garantiram um pleno de sucesso total.",
+      "estado": "Verificado",
+      "resultado_multipla": "GREEN",
+      "jogos_avaliados": [
+        {
+          "jogo": "Fulham FC vs Arsenal FC",
+          "mercado": "Dupla Hipótese: Arsenal ou Empate (X2)",
+          "origem": "Forma",
+          "placar": "1-2",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "Aston Villa FC vs Liverpool FC",
+          "mercado": "Dupla Hipótese: Liverpool ou Empate (X2)",
+          "origem": "Forma",
+          "placar": "2-5",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "Ipswich Town FC vs Chelsea FC",
+          "mercado": "Dupla Hipótese: Chelsea ou Empate (X2)",
+          "origem": "Forma",
+          "placar": "0-4",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "Manchester United FC vs Sunderland AFC",
+          "mercado": "Menos 3.5 golos",
+          "origem": "Golos",
+          "placar": "2-0",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "GD Estoril Praia vs FC Alverca",
+          "mercado": "Menos 2.5 golos",
+          "origem": "Golos",
+          "placar": "1-1",
+          "estado": "GREEN"
+        }
+      ],
       "stake": null,
       "retorno": null,
       "lucro": null
@@ -227,24 +263,24 @@
   ],
   "desempenho_bots": {
     "estatistico_forma": {
-      "acertos": 12,
-      "total": 14,
-      "score": 86
+      "acertos": 15,
+      "total": 17,
+      "score": 88
     },
     "estatistico_golos": {
-      "acertos": 4,
-      "total": 6,
-      "score": 67
+      "acertos": 6,
+      "total": 8,
+      "score": 75
     },
     "valor": {
-      "acertos": 7,
-      "total": 7,
+      "acertos": 12,
+      "total": 12,
       "score": 100
     },
     "risco": {
-      "acertos": 8,
-      "total": 12,
-      "score": 67
+      "acertos": 9,
+      "total": 13,
+      "score": 69
     }
   },
   "licoes_aprendidas": [
@@ -252,6 +288,7 @@
     "[26/12/2026] Equipas favoritas fora de casa em contextos de Boxing Day continuam vulneráveis a surpresas defensivas, exigindo cautela redobrada em mercados de over.",
     "[27/12/2026] A alargo de margem de segurança em derbies e a escolha prudente da dupla hipótese funcionaram na perfeição, devendo este padrão de gestão de risco ser repetido.",
     "[28/12/2026] A aposta em dupla hipótese para favoritos a jogar fora revelou-se uma excelente estratégia de proteção, padrão que deve ser repetido em jornadas semelhantes.",
-    "[29/12/2026] A aplicação criteriosa da dupla hipótese em jogos de grau de incerteza elevado garantiu a segurança necessária para assegurar o sucesso da múltipla."
+    "[29/12/2026] A aplicação criteriosa da dupla hipótese em jogos de grau de incerteza elevado garantiu a segurança necessária para assegurar o sucesso da múltipla.",
+    "[30/12/2026] A aplicação de duplas hipóteses em favoritos a jogar fora revelou-se uma estratégia defensiva perfeita para blindar a múltipla contra surpresas."
   ]
 }
