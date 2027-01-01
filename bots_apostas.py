@@ -211,7 +211,12 @@ APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibi�
 REGRA DE OURO: Analisa EXCLUSIVAMENTE os jogos listados abaixo para hoje ({data_pt}). É PROIBIDO inventar jogos fora desta lista.
 {lista_jogos_txt}
 
-Seleciona os melhores jogos com maior confiança estatística e indica a leitura (1X2 ou Dupla Hipótese) em 1 linha curta por jogo.
+REGRAS OBRIGATÓRIAS:
+1. OBRIGATÓRIO: Analisa e lista TODOS os jogos fornecidos para hoje, sem excluir nenhum jogo (quem seleciona os melhores para a múltipla é o Bot de Valor).
+2. Foca-te no mercado 1X2 (Vitória Casa, Empate ou Vitória Fora).
+3. Usa Dupla Hipótese (1X ou X2) APENAS quando considerares que existe um risco real e evidente de empate (ex.: equipa superior a jogar fora num campo difícil ou jogo muito equilibrado). Não uses Dupla Hipótese por defeito em jogos com favorito claro.
+4. Formato curto (1 linha por jogo):
+- [Casa vs Fora] — [Leitura: Vitória de X / Empate / Dupla Hipótese (1X/X2)] — [justificação curta]
 """
     res_forma = chamar_bot(prompt_forma)
     if not res_forma:
@@ -273,13 +278,14 @@ APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibi�
 {licoes_txt}
 
 Revê a múltipla abaixo (NÃO inventes jogos novos):
-1. Se encontrares algum jogo-armadilha, ajusta o mercado para uma opção mais segura (ex.: Vitória seca -> Dupla Hipótese 1X/X2, Mais de 2.5 -> Mais de 1.5 ou Menos de 3.5), OU remove o jogo se continuar arriscado.
-2. Garante que cada jogo tem APENAS 1 único mercado (ex.: se algum jogo tiver golos + BTTS juntos, mantém apenas o mais seguro).
-3. Devolve a **Múltipla Final Ajustada**.
-4. No fim, escreve:
+1. Tens permissão TOTAL para alterar, proteger (ex.: passar de Vitória seca para Dupla Hipótese 1X/X2, ou Mais de 2.5 -> Mais de 1.5 / Menos de 3.5) ou remover quantos jogos forem necessários da múltipla (pode ser 1, 2, 3 ou mais jogos).
+2. Avalia CADA jogo da múltipla individualmente. Não te limites a ajustar apenas um jogo por hábito; se houver vários jogos-armadilha ou arriscados, ajusta-os todos ou remove os piores para proteger a banca.
+3. Garante que cada jogo tem APENAS 1 único mercado (ex.: se algum jogo tiver golos + BTTS juntos, mantém apenas o mais seguro).
+4. Devolve a **Múltipla Final Ajustada**.
+5. No fim, escreve:
   - Nível de Confiança: [Baixa / Média / Alta]
   - Stake Recomendada: [0.5u / 1u / 1.5u]
-  - Ajuste feito: [1 frase curta explicando o que mudou, ou "Nenhum ajuste necessário"]
+  - Ajuste feito: [1 frase curta explicando todos os ajustes feitos, ou "Nenhum ajuste necessário"]
 
 {res_valor}
 """
@@ -295,6 +301,7 @@ Revê a múltipla abaixo (NÃO inventes jogos novos):
 Monta o relatório final curto e executivo para o Discord em Português de Portugal (data: {data_pt}). NÃO menciones odds.
 Mantém o texto com MENOS de 1700 caracteres. É PROIBIDO inventar jogos fora do texto abaixo.
 Cada jogo da lista deve ter APENAS 1 mercado (nunca coloques "| BTTS:" junto com uma linha de golos).
+Em vez de escreveres "1X2 (Vitória de X)", escreve de forma limpa apenas "Vitória de X".
 
 Estrutura OBRIGATÓRIA:
 ### 1. 🏆 A Melhor Múltipla do Dia (Final Ajustada)
