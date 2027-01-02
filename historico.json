@@ -1,18 +1,18 @@
 {
-  "ultima_atualizacao": "01/01/2027 — Relatório enviado (13 jogos)",
+  "ultima_atualizacao": "01/01/2027 — Auditoria concluída",
   "estatisticas": {
     "total_analises": 0,
     "acertos": 0,
     "erros": 0,
     "taxa_acerto": 0,
-    "total_multiplas": 6,
+    "total_multiplas": 7,
     "greens_multipla": 4,
-    "reds_multipla": 2,
-    "taxa_acerto_multipla": 66.7,
-    "total_jogos": 25,
-    "greens_jogos": 21,
-    "reds_jogos": 4,
-    "taxa_acerto_jogos": 84.0
+    "reds_multipla": 3,
+    "taxa_acerto_multipla": 57.1,
+    "total_jogos": 31,
+    "greens_jogos": 25,
+    "reds_jogos": 6,
+    "taxa_acerto_jogos": 80.6
   },
   "bots": {
     "estatistico_forma": "Olá! Como **Bot Estatístico (Forma)**, analisei a jornada de hoje (01/01/2027) aplicando rigorosamente as aprendizagens anteriores (com especial foco na proteção de favoritos fora de casa e gestão de risco em contextos de alta competitividade no Championship e Premier League).\n\nAqui estão as seleções com maior confiança estatística para hoje:\n\n- **Millwall FC vs Wolverhampton Wanderers FC**: Dupla Hipótese (X2) — *Proteção sólida para o favorito fora de casa num reduto tradicionalmente difícil.*\n- **Middlesbrough FC vs Preston North End FC**: 1X2 (Vitória do Middlesbrough) — *Momento de forma superior em casa e consistência tática para superiorizar-se.*\n- **West Bromwich Albion FC vs Stoke City FC**: Dupla Hipótese (1X) — *Fator casa e solidez recente suficientes para evitar surpresas.*\n- **Southampton FC vs Cardiff City FC**: 1X2 (Vitória do Southampton) — *Superioridade individual e coletiva clara perante um adversário em dificuldades fora.*\n- **Burnley FC vs Sheffield United FC**: Dupla Hipótese (1X) — *Jogo de alto risco entre emblemas de topo, resolvido com margem de segurança a favor da equipa da casa.*\n- **Leeds United FC vs Everton FC**: Dupla Hipótese (1X) — *Pressão de Elland Road e maior dinâmica ofensiva para garantir pelo menos um ponto na Premier League.*",
@@ -25,10 +25,53 @@
     {
       "data": "01/01/2027",
       "relatorio": "### 1. 🏆 A Melhor Múltipla do Dia (Final Ajustada)\n1. Millwall FC vs Wolverhampton Wanderers FC - Dupla Hipótese (X2) [Forma]\n2. Middlesbrough FC vs Preston North End FC - 1X2 (Vitória do Middlesbrough) [Forma]\n3. West Bromwich Albion FC vs Stoke City FC - Menos de 2.5 golos [Golos]\n4. Southampton FC vs Cardiff City FC - Menos de 2.5 golos [Golos]\n5. Burnley FC vs Sheffield United FC - Dupla Hipótese (1X) [Forma]\n6. Leeds United FC vs Everton FC - Dupla Hipótese (1X) [Forma]\n\n### 2. 🛡️ Avaliação do Bot de Risco\n- Nível de Confiança: Alta\n- Stake Recomendada: 1.5u\n- Ajuste feito: Nenhum ajuste necessário",
-      "auditoria": "A aguardar auditoria da manhã seguinte (08:30 UTC)",
-      "estado": "A aguardar",
-      "resultado_multipla": null,
-      "jogos_avaliados": [],
+      "auditoria": "Resumo do dia: 4 Greens, 2 Reds, 0 Pendentes. A múltipla caiu devido ao desvio na Dupla Hipótese do Millwall e aos golos excessivos no jogo do Southampton.",
+      "estado": "Verificado",
+      "resultado_multipla": "RED",
+      "jogos_avaliados": [
+        {
+          "jogo": "Millwall FC vs Wolverhampton Wanderers FC",
+          "mercado": "Dupla Hipótese (X2)",
+          "origem": "Forma",
+          "placar": "2-0",
+          "estado": "RED"
+        },
+        {
+          "jogo": "Middlesbrough FC vs Preston North End FC",
+          "mercado": "1X2 (Vitória do Middlesbrough)",
+          "origem": "Forma",
+          "placar": "7-1",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "West Bromwich Albion FC vs Stoke City FC",
+          "mercado": "Menos de 2.5 golos",
+          "origem": "Golos",
+          "placar": "1-0",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "Southampton FC vs Cardiff City FC",
+          "mercado": "Menos de 2.5 golos",
+          "origem": "Golos",
+          "placar": "2-1",
+          "estado": "RED"
+        },
+        {
+          "jogo": "Burnley FC vs Sheffield United FC",
+          "mercado": "Dupla Hipótese (1X)",
+          "origem": "Forma",
+          "placar": "4-2",
+          "estado": "GREEN"
+        },
+        {
+          "jogo": "Leeds United FC vs Everton FC",
+          "mercado": "Dupla Hipótese (1X)",
+          "origem": "Forma",
+          "placar": "3-1",
+          "estado": "GREEN"
+        }
+      ],
       "stake": null,
       "retorno": null,
       "lucro": null
@@ -274,24 +317,24 @@
   ],
   "desempenho_bots": {
     "estatistico_forma": {
-      "acertos": 15,
-      "total": 17,
-      "score": 88
+      "acertos": 18,
+      "total": 21,
+      "score": 86
     },
     "estatistico_golos": {
-      "acertos": 6,
-      "total": 8,
-      "score": 75
+      "acertos": 7,
+      "total": 10,
+      "score": 70
     },
     "valor": {
-      "acertos": 12,
-      "total": 12,
-      "score": 100
+      "acertos": 16,
+      "total": 18,
+      "score": 89
     },
     "risco": {
       "acertos": 9,
-      "total": 13,
-      "score": 69
+      "total": 14,
+      "score": 64
     }
   },
   "licoes_aprendidas": [
@@ -300,6 +343,7 @@
     "[27/12/2026] A alargo de margem de segurança em derbies e a escolha prudente da dupla hipótese funcionaram na perfeição, devendo este padrão de gestão de risco ser repetido.",
     "[28/12/2026] A aposta em dupla hipótese para favoritos a jogar fora revelou-se uma excelente estratégia de proteção, padrão que deve ser repetido em jornadas semelhantes.",
     "[29/12/2026] A aplicação criteriosa da dupla hipótese em jogos de grau de incerteza elevado garantiu a segurança necessária para assegurar o sucesso da múltipla.",
-    "[30/12/2026] A aplicação de duplas hipóteses em favoritos a jogar fora revelou-se uma estratégia defensiva perfeita para blindar a múltipla contra surpresas."
+    "[30/12/2026] A aplicação de duplas hipóteses em favoritos a jogar fora revelou-se uma estratégia defensiva perfeita para blindar a múltipla contra surpresas.",
+    "[01/01/2027] O mercado de under falhou no Southampton porque a intensidade ofensiva superou a expectativa defensiva, demonstrando que devemos ponderar melhor os confrontos diretos abertos."
   ]
 }
