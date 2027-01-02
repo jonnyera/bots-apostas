@@ -33,7 +33,7 @@ LIGAS_PRINCIPAIS = {
 }
 
 # ==============================================================================
-# 2. FUNÇÕES AUXILIARES (API, HISTÓRICO, JSON E DISCORD)
+# 2. FUNÇÕES AUXILIARES (API, CLASSIFICAÇÕES, HISTÓRICO, JSON E DISCORD)
 # ==============================================================================
 def estrutura_base_historico():
     return {
@@ -94,7 +94,7 @@ def enviar_discord(mensagem):
         req = urllib.request.Request(
             DISCORD_WEBHOOK_URL,
             data=payload,
-            headers={"Content-Type": "application/json", "User-Agent": "BotsApostas/2.3"},
+            headers={"Content-Type": "application/json", "User-Agent": "BotsApostas/2.4"},
             method="POST",
         )
         try:
@@ -131,6 +131,52 @@ def obter_jogos_do_dia(data_str, tentativas=4):
                 print(f"A aguardar {espera}s antes de tentar novamente...")
                 time.sleep(espera)
     return []
+
+
+def obter_classificacoes(codigos_ligas):
+    """Obtém a tabela classificativa atual (posição, pontos, V-E-D, golos, forma) para as ligas do dia."""
+    tabelas = {}
+    if not FOOTBALL_API_KEY:
+        return tabelas
+
+    for codigo in codigos_ligas:
+        if codigo not in LIGAS_PRINCIPAIS:
+            continue
+        url = f"https://api.football-data.org/v4/competitions/{codigo}/standings"
+        req = urllib.request.Request(url, headers={"X-Auth-Token": FOOTBALL_API_KEY})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                standings = data.get("standings", [])
+                # Usa a tabela TOTAL (ou a primeira disponível)
+                total_obj = next((s for s in standings if s.get("type") == "TOTAL"), None)
+                if not total_obj and standings:
+                    total_obj = standings[0]
+                if not total_obj:
+                    continue
+
+                mapa_equipas = {}
+                for row in total_obj.get("table", []):
+                    team_id = row.get("team", {}).get("id")
+                    if not team_id:
+                        continue
+                    pos = row.get("position", "?")
+                    pts = row.get("points", 0)
+                    v = row.get("won", 0)
+                    e = row.get("draw", 0)
+                    d = row.get("lost", 0)
+                    gm = row.get("goalsFor", 0)
+                    gs = row.get("goalsAgainst", 0)
+                    forma = row.get("form") or ""
+                    forma_txt = f" | Forma: {forma}" if forma else ""
+                    mapa_equipas[team_id] = f"{pos}.º ({pts} pts, {v}V-{e}E-{d}D, {gm}:{gs} golos{forma_txt})"
+
+                tabelas[codigo] = mapa_equipas
+                print(f"Classificação obtida para {codigo}: {len(mapa_equipas)} equipas")
+        except Exception as e:
+            print(f"Aviso: não foi possível obter classificação de {codigo} ({e}).")
+        time.sleep(1.5)  # respeita o limite de pedidos da API gratuita
+    return tabelas
 
 
 def chamar_bot(prompt, tentativas=3):
@@ -194,13 +240,33 @@ def executar_analise_diaria():
         guardar_historico(hist)
         return
 
-    lista_jogos_txt = "\n".join(
-        [
-            f"- {LIGAS_PRINCIPAIS.get(j.get('competition', {}).get('code'), j.get('competition', {}).get('name', 'Liga'))}: "
-            f"{j['homeTeam']['name']} vs {j['awayTeam']['name']} ({j['utcDate'][11:16]} UTC)"
-            for j in jogos
-        ]
+    # Buscar classificações reais apenas das ligas que têm jogos hoje
+    codigos_ligas_hoje = sorted(
+        {j.get("competition", {}).get("code") for j in jogos if j.get("competition", {}).get("code") in LIGAS_PRINCIPAIS}
     )
+    classificacoes = obter_classificacoes(codigos_ligas_hoje)
+
+    linhas_jogos = []
+    for j in jogos:
+        cod_liga = j.get("competition", {}).get("code")
+        nome_liga = LIGAS_PRINCIPAIS.get(cod_liga, j.get("competition", {}).get("name", "Liga"))
+        casa_nome = j["homeTeam"]["name"]
+        fora_nome = j["awayTeam"]["name"]
+        casa_id = j["homeTeam"].get("id")
+        fora_id = j["awayTeam"].get("id")
+        hora = j["utcDate"][11:16]
+
+        tabela_liga = classificacoes.get(cod_liga, {})
+        info_casa = tabela_liga.get(casa_id)
+        info_fora = tabela_liga.get(fora_id)
+
+        linha = f"- {nome_liga}: {casa_nome} vs {fora_nome} ({hora} UTC)"
+        if info_casa or info_fora:
+            linha += f"\n  • Casa [{casa_nome}]: {info_casa or 'sem dados'}"
+            linha += f"\n  • Fora [{fora_nome}]: {info_fora or 'sem dados'}"
+        linhas_jogos.append(linha)
+
+    lista_jogos_txt = "\n".join(linhas_jogos)
 
     # 1. Bot Estatístico (Forma)
     prompt_forma = f"""
@@ -209,6 +275,7 @@ APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibi�
 {licoes_txt}
 
 REGRA DE OURO: Analisa EXCLUSIVAMENTE os jogos listados abaixo para hoje ({data_pt}). É PROIBIDO inventar jogos fora desta lista.
+Usa SEMPRE os dados REAIS da época atual fornecidos abaixo (posição na tabela, pontos, V-E-D, golos marcados:sofridos e forma recente). NÃO te guies apenas pela fama histórica do nome da equipa.
 {lista_jogos_txt}
 
 REGRAS OBRIGATÓRIAS:
@@ -216,7 +283,7 @@ REGRAS OBRIGATÓRIAS:
 2. Foca-te no mercado 1X2 (Vitória Casa, Empate ou Vitória Fora).
 3. Usa Dupla Hipótese (1X ou X2) APENAS quando considerares que existe um risco real e evidente de empate (ex.: equipa superior a jogar fora num campo difícil ou jogo muito equilibrado). Não uses Dupla Hipótese por defeito em jogos com favorito claro.
 4. Formato curto (1 linha por jogo):
-- [Casa vs Fora] — [Leitura: Vitória de X / Empate / Dupla Hipótese (1X/X2)] — [justificação curta]
+- [Casa vs Fora] — [Leitura: Vitória de X / Empate / Dupla Hipótese (1X/X2)] — [justificação curta baseada na tabela/forma real]
 """
     res_forma = chamar_bot(prompt_forma)
     if not res_forma:
@@ -231,6 +298,7 @@ APRENDIZAGENS ANTERIORES (Greens e Reds — usa como contexto, não como proibi�
 {licoes_txt}
 
 REGRA DE OURO: Analisa EXCLUSIVAMENTE os jogos listados abaixo para hoje ({data_pt}). É PROIBIDO inventar jogos fora desta lista.
+Usa os dados REAIS de golos marcados e sofridos de cada equipa fornecidos abaixo para estimar o ritmo do jogo.
 {lista_jogos_txt}
 
 REGRAS OBRIGATÓRIAS:
